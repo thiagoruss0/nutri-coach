@@ -7,10 +7,8 @@ interface MealsSectionProps {
   date: string;
 }
 
-const mealOrder: MealType[] = ['post_workout', 'breakfast', 'lunch', 'snack', 'dinner'];
-
 export function MealsSection({ date }: MealsSectionProps) {
-  const { mealTargets, loading: configLoading } = useUserConfiguration();
+  const { mealTargets, config, loading: configLoading } = useUserConfiguration();
   const { getMealByType, upsertMeal, loading: mealsLoading } = useConsumedMeals(date);
 
   const isLoading = configLoading || mealsLoading;
@@ -28,25 +26,38 @@ export function MealsSection({ date }: MealsSectionProps) {
     );
   }
 
-  if (!mealTargets) return null;
+  if (!mealTargets || !config) return null;
 
   const handleSave = async (mealType: MealType, macros: { protein: number; carbs: number; fat: number }) => {
     await upsertMeal(mealType, macros);
   };
 
+  // Build meal order based on supper_enabled
+  const mealOrder: MealType[] = config.supper_enabled 
+    ? ['post_workout', 'breakfast', 'lunch', 'snack', 'dinner', 'supper']
+    : ['post_workout', 'breakfast', 'lunch', 'snack', 'dinner'];
+
   return (
     <div className="space-y-4">
       <h3 className="font-display text-2xl">Refeições</h3>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {mealOrder.map((mealType) => (
-          <MealCard
-            key={mealType}
-            mealType={mealType}
-            consumed={getMealByType(mealType)}
-            planned={mealTargets[mealType]}
-            onSave={(macros) => handleSave(mealType, macros)}
-          />
-        ))}
+        {mealOrder.map((mealType) => {
+          const planned = mealType === 'supper' 
+            ? mealTargets.supper 
+            : mealTargets[mealType];
+          
+          if (!planned) return null;
+
+          return (
+            <MealCard
+              key={mealType}
+              mealType={mealType}
+              consumed={getMealByType(mealType)}
+              planned={planned}
+              onSave={(macros) => handleSave(mealType, macros)}
+            />
+          );
+        })}
       </div>
     </div>
   );

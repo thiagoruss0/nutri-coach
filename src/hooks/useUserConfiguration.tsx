@@ -2,11 +2,13 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 
+export type Phase = 'CUT' | 'MANTER' | 'GANHO';
+
 export interface UserConfiguration {
   id: string;
   user_id: string;
   current_weight: number;
-  goal: 'CUT' | 'GANHO';
+  goal: Phase;
   protein_per_kg: number;
   carbs_per_kg: number;
   fat_per_kg: number;
@@ -25,14 +27,51 @@ export interface UserConfiguration {
   dinner_protein_pct: number;
   dinner_carbs_pct: number;
   dinner_fat_pct: number;
+  supper_protein_pct: number;
+  supper_carbs_pct: number;
+  supper_fat_pct: number;
+  supper_enabled: boolean;
+  training_days: number[];
+  threshold_carbs_low: number;
+  threshold_protein_low: number;
+  threshold_calories_low: number;
+  threshold_calories_high: number;
 }
+
+export interface PhasePreset {
+  protein_per_kg: number;
+  carbs_per_kg: number;
+  fat_per_kg: number;
+  description: string;
+}
+
+export const PHASE_PRESETS: Record<Phase, PhasePreset> = {
+  CUT: {
+    protein_per_kg: 2.2,
+    carbs_per_kg: 2.8,
+    fat_per_kg: 0.8,
+    description: 'Déficit calórico para perda de gordura'
+  },
+  MANTER: {
+    protein_per_kg: 2.0,
+    carbs_per_kg: 3.5,
+    fat_per_kg: 0.9,
+    description: 'Manutenção e recomposição corporal'
+  },
+  GANHO: {
+    protein_per_kg: 2.1,
+    carbs_per_kg: 4.8,
+    fat_per_kg: 0.95,
+    description: 'Superávit calórico para ganho de massa'
+  }
+};
 
 const defaultConfig: Omit<UserConfiguration, 'id' | 'user_id'> = {
   current_weight: 70,
   goal: 'CUT',
-  protein_per_kg: 2.0,
-  carbs_per_kg: 3.0,
-  fat_per_kg: 0.8,
+  protein_per_kg: PHASE_PRESETS.CUT.protein_per_kg,
+  carbs_per_kg: PHASE_PRESETS.CUT.carbs_per_kg,
+  fat_per_kg: PHASE_PRESETS.CUT.fat_per_kg,
   post_workout_protein_pct: 0.30,
   post_workout_carbs_pct: 0.35,
   post_workout_fat_pct: 0.20,
@@ -48,6 +87,15 @@ const defaultConfig: Omit<UserConfiguration, 'id' | 'user_id'> = {
   dinner_protein_pct: 0.10,
   dinner_carbs_pct: 0.05,
   dinner_fat_pct: 0.10,
+  supper_protein_pct: 0.00,
+  supper_carbs_pct: 0.00,
+  supper_fat_pct: 0.00,
+  supper_enabled: false,
+  training_days: [1, 3, 5], // Monday, Wednesday, Friday
+  threshold_carbs_low: 0.90,
+  threshold_protein_low: 0.95,
+  threshold_calories_low: 0.90,
+  threshold_calories_high: 1.10,
 };
 
 export function useUserConfiguration() {
@@ -117,6 +165,23 @@ export function useUserConfiguration() {
     }
   };
 
+  const applyPhasePreset = async (phase: Phase) => {
+    const preset = PHASE_PRESETS[phase];
+    await updateConfig({
+      goal: phase,
+      protein_per_kg: preset.protein_per_kg,
+      carbs_per_kg: preset.carbs_per_kg,
+      fat_per_kg: preset.fat_per_kg,
+    });
+  };
+
+  // Check if today is a training day
+  const isTrainingDay = (date: Date = new Date()) => {
+    if (!config) return false;
+    const dayOfWeek = date.getDay();
+    return config.training_days.includes(dayOfWeek);
+  };
+
   // Calculate daily macro targets
   const dailyTargets = config ? {
     protein: config.current_weight * config.protein_per_kg,
@@ -154,7 +219,31 @@ export function useUserConfiguration() {
       carbs: dailyTargets.carbs * config.dinner_carbs_pct,
       fat: dailyTargets.fat * config.dinner_fat_pct,
     },
+    supper: config.supper_enabled ? {
+      protein: dailyTargets.protein * config.supper_protein_pct,
+      carbs: dailyTargets.carbs * config.supper_carbs_pct,
+      fat: dailyTargets.fat * config.supper_fat_pct,
+    } : null,
   } : null;
 
-  return { config, loading, error, updateConfig, dailyTargets, mealTargets, refetch: fetchConfig };
+  // Get thresholds for alerts
+  const thresholds = config ? {
+    carbsLow: config.threshold_carbs_low,
+    proteinLow: config.threshold_protein_low,
+    caloriesLow: config.threshold_calories_low,
+    caloriesHigh: config.threshold_calories_high,
+  } : null;
+
+  return { 
+    config, 
+    loading, 
+    error, 
+    updateConfig, 
+    applyPhasePreset,
+    isTrainingDay,
+    dailyTargets, 
+    mealTargets, 
+    thresholds,
+    refetch: fetchConfig 
+  };
 }

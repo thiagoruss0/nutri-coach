@@ -1,25 +1,44 @@
 import { useState, useEffect } from 'react';
 import { AppHeader } from '@/components/AppHeader';
-import { useUserConfiguration } from '@/hooks/useUserConfiguration';
+import { useUserConfiguration, Phase, PHASE_PRESETS } from '@/hooks/useUserConfiguration';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Settings as SettingsIcon, Target, Utensils, Save, Check } from 'lucide-react';
+import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Link } from 'react-router-dom';
+
+const WEEKDAYS = [
+  { value: 0, label: 'Dom' },
+  { value: 1, label: 'Seg' },
+  { value: 2, label: 'Ter' },
+  { value: 3, label: 'Qua' },
+  { value: 4, label: 'Qui' },
+  { value: 5, label: 'Sex' },
+  { value: 6, label: 'Sáb' },
+];
 
 export default function Settings() {
-  const { config, loading, updateConfig } = useUserConfiguration();
+  const { config, loading, updateConfig, applyPhasePreset } = useUserConfiguration();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   
   const [weight, setWeight] = useState('');
-  const [goal, setGoal] = useState<'CUT' | 'GANHO'>('CUT');
+  const [goal, setGoal] = useState<Phase>('CUT');
   const [proteinPerKg, setProteinPerKg] = useState('');
   const [carbsPerKg, setCarbsPerKg] = useState('');
   const [fatPerKg, setFatPerKg] = useState('');
+  const [trainingDays, setTrainingDays] = useState<number[]>([1, 3, 5]);
+  const [supperEnabled, setSupperEnabled] = useState(false);
+  
+  // Thresholds
+  const [thresholdCarbsLow, setThresholdCarbsLow] = useState('0.90');
+  const [thresholdProteinLow, setThresholdProteinLow] = useState('0.95');
+  const [thresholdCaloriesLow, setThresholdCaloriesLow] = useState('0.90');
+  const [thresholdCaloriesHigh, setThresholdCaloriesHigh] = useState('1.10');
 
   useEffect(() => {
     if (config) {
@@ -28,8 +47,30 @@ export default function Settings() {
       setProteinPerKg(config.protein_per_kg.toString());
       setCarbsPerKg(config.carbs_per_kg.toString());
       setFatPerKg(config.fat_per_kg.toString());
+      setTrainingDays(config.training_days || [1, 3, 5]);
+      setSupperEnabled(config.supper_enabled || false);
+      setThresholdCarbsLow(config.threshold_carbs_low?.toString() || '0.90');
+      setThresholdProteinLow(config.threshold_protein_low?.toString() || '0.95');
+      setThresholdCaloriesLow(config.threshold_calories_low?.toString() || '0.90');
+      setThresholdCaloriesHigh(config.threshold_calories_high?.toString() || '1.10');
     }
   }, [config]);
+
+  const handlePhaseChange = async (newPhase: Phase) => {
+    setGoal(newPhase);
+    const preset = PHASE_PRESETS[newPhase];
+    setProteinPerKg(preset.protein_per_kg.toString());
+    setCarbsPerKg(preset.carbs_per_kg.toString());
+    setFatPerKg(preset.fat_per_kg.toString());
+  };
+
+  const toggleTrainingDay = (day: number) => {
+    setTrainingDays(prev => 
+      prev.includes(day) 
+        ? prev.filter(d => d !== day) 
+        : [...prev, day].sort()
+    );
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -39,6 +80,12 @@ export default function Settings() {
       protein_per_kg: parseFloat(proteinPerKg) || 2.0,
       carbs_per_kg: parseFloat(carbsPerKg) || 3.0,
       fat_per_kg: parseFloat(fatPerKg) || 0.8,
+      training_days: trainingDays,
+      supper_enabled: supperEnabled,
+      threshold_carbs_low: parseFloat(thresholdCarbsLow) || 0.90,
+      threshold_protein_low: parseFloat(thresholdProteinLow) || 0.95,
+      threshold_calories_low: parseFloat(thresholdCaloriesLow) || 0.90,
+      threshold_calories_high: parseFloat(thresholdCaloriesHigh) || 1.10,
     });
     setSaving(false);
     setSaved(true);
@@ -68,11 +115,19 @@ export default function Settings() {
       <AppHeader />
       
       <main className="container py-6 space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg gradient-primary flex items-center justify-center">
-            <SettingsIcon className="w-5 h-5 text-white" />
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg gradient-primary flex items-center justify-center">
+              <SettingsIcon className="w-5 h-5 text-white" />
+            </div>
+            <h1 className="font-display text-4xl">Configurações</h1>
           </div>
-          <h1 className="font-display text-4xl">Configurações</h1>
+          <Link to="/phases">
+            <Button variant="outline" size="sm">
+              <Info className="w-4 h-4 mr-2" />
+              Entenda as Fases
+            </Button>
+          </Link>
         </div>
 
         {/* Goal & Weight */}
@@ -88,30 +143,42 @@ export default function Settings() {
             {/* Goal Toggle */}
             <div className="space-y-3">
               <Label>Objetivo</Label>
-              <div className="flex gap-4">
+              <div className="grid grid-cols-3 gap-3">
                 <button
-                  onClick={() => setGoal('CUT')}
+                  onClick={() => handlePhaseChange('CUT')}
                   className={cn(
-                    'flex-1 p-4 rounded-xl border-2 transition-all',
+                    'p-4 rounded-xl border-2 transition-all',
                     goal === 'CUT' 
                       ? 'border-primary bg-primary/10' 
                       : 'border-muted hover:border-primary/50'
                   )}
                 >
                   <div className="font-display text-xl mb-1">CUT</div>
-                  <p className="text-sm text-muted-foreground">Perda de gordura</p>
+                  <p className="text-xs text-muted-foreground">Perda de gordura</p>
                 </button>
                 <button
-                  onClick={() => setGoal('GANHO')}
+                  onClick={() => handlePhaseChange('MANTER')}
                   className={cn(
-                    'flex-1 p-4 rounded-xl border-2 transition-all',
+                    'p-4 rounded-xl border-2 transition-all',
+                    goal === 'MANTER' 
+                      ? 'border-secondary bg-secondary/10' 
+                      : 'border-muted hover:border-secondary/50'
+                  )}
+                >
+                  <div className="font-display text-xl mb-1">MANTER</div>
+                  <p className="text-xs text-muted-foreground">Manutenção</p>
+                </button>
+                <button
+                  onClick={() => handlePhaseChange('GANHO')}
+                  className={cn(
+                    'p-4 rounded-xl border-2 transition-all',
                     goal === 'GANHO' 
                       ? 'border-accent bg-accent/10' 
                       : 'border-muted hover:border-accent/50'
                   )}
                 >
                   <div className="font-display text-xl mb-1">GANHO</div>
-                  <p className="text-sm text-muted-foreground">Ganho de massa</p>
+                  <p className="text-xs text-muted-foreground">Ganho de massa</p>
                 </button>
               </div>
             </div>
@@ -127,6 +194,37 @@ export default function Settings() {
                 onChange={(e) => setWeight(e.target.value)}
                 className="max-w-xs"
               />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Training Days */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 font-display text-2xl">
+              <Calendar className="w-5 h-5 text-secondary" />
+              Dias de Treino
+            </CardTitle>
+            <CardDescription>
+              Selecione os dias da semana em que você treina (alertas de carbo são mais críticos nesses dias)
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              {WEEKDAYS.map((day) => (
+                <button
+                  key={day.value}
+                  onClick={() => toggleTrainingDay(day.value)}
+                  className={cn(
+                    'w-12 h-12 rounded-lg font-medium transition-all',
+                    trainingDays.includes(day.value)
+                      ? 'gradient-primary text-white'
+                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                  )}
+                >
+                  {day.label}
+                </button>
+              ))}
             </div>
           </CardContent>
         </Card>
@@ -189,9 +287,114 @@ export default function Settings() {
               <p className="text-sm text-muted-foreground">
                 Total de calorias diárias estimadas: 
                 <span className="font-display text-2xl text-foreground ml-2">
-                  {dailyCalories.toFixed(0)} kcal
+                  {isNaN(dailyCalories) ? 0 : dailyCalories.toFixed(0)} kcal
                 </span>
               </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Supper (Ceia) */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 font-display text-2xl">
+              <Moon className="w-5 h-5 text-secondary" />
+              Ceia (Opcional)
+            </CardTitle>
+            <CardDescription>
+              Habilite a ceia como refeição adicional após o jantar
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-4">
+              <Switch
+                checked={supperEnabled}
+                onCheckedChange={setSupperEnabled}
+              />
+              <span className="text-sm text-muted-foreground">
+                {supperEnabled ? 'Ceia habilitada' : 'Ceia desabilitada'}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Alert Thresholds */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 font-display text-2xl">
+              <Bell className="w-5 h-5 text-warning" />
+              Tolerâncias para Alertas
+            </CardTitle>
+            <CardDescription>
+              Configure os limites para disparo de alertas (valores em % do planejado)
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="space-y-2">
+                <Label className="text-carbs">Carbo Baixo</Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="1"
+                    value={thresholdCarbsLow}
+                    onChange={(e) => setThresholdCarbsLow(e.target.value)}
+                  />
+                  <span className="text-sm text-muted-foreground">
+                    ({((parseFloat(thresholdCarbsLow) || 0) * 100).toFixed(0)}%)
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-protein">Proteína Baixa</Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="1"
+                    value={thresholdProteinLow}
+                    onChange={(e) => setThresholdProteinLow(e.target.value)}
+                  />
+                  <span className="text-sm text-muted-foreground">
+                    ({((parseFloat(thresholdProteinLow) || 0) * 100).toFixed(0)}%)
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Calorias Baixas</Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="1"
+                    value={thresholdCaloriesLow}
+                    onChange={(e) => setThresholdCaloriesLow(e.target.value)}
+                  />
+                  <span className="text-sm text-muted-foreground">
+                    ({((parseFloat(thresholdCaloriesLow) || 0) * 100).toFixed(0)}%)
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Calorias Altas</Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    max="2"
+                    value={thresholdCaloriesHigh}
+                    onChange={(e) => setThresholdCaloriesHigh(e.target.value)}
+                  />
+                  <span className="text-sm text-muted-foreground">
+                    ({((parseFloat(thresholdCaloriesHigh) || 0) * 100).toFixed(0)}%)
+                  </span>
+                </div>
+              </div>
             </div>
           </CardContent>
         </Card>
