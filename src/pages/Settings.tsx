@@ -7,9 +7,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info } from 'lucide-react';
+import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
+import { ExportDataDialog } from '@/components/ExportDataDialog';
 
 const WEEKDAYS = [
   { value: 0, label: 'Dom' },
@@ -115,19 +116,29 @@ export default function Settings() {
       <AppHeader />
       
       <main className="container py-6 space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg gradient-primary flex items-center justify-center">
               <SettingsIcon className="w-5 h-5 text-white" />
             </div>
             <h1 className="font-display text-4xl">Configurações</h1>
           </div>
-          <Link to="/phases">
-            <Button variant="outline" size="sm">
-              <Info className="w-4 h-4 mr-2" />
-              Entenda as Fases
-            </Button>
-          </Link>
+          <div className="flex items-center gap-2">
+            <ExportDataDialog 
+              trigger={
+                <Button variant="outline" size="sm">
+                  <Download className="w-4 h-4 mr-2" />
+                  Exportar Dados
+                </Button>
+              }
+            />
+            <Link to="/phases">
+              <Button variant="outline" size="sm">
+                <Info className="w-4 h-4 mr-2" />
+                Entenda as Fases
+              </Button>
+            </Link>
+          </div>
         </div>
 
         {/* Goal & Weight */}
