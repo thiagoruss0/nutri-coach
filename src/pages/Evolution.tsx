@@ -18,6 +18,7 @@ import { ExtractedDataReview } from '@/components/ExtractedDataReview';
 import { EvolutionComparison } from '@/components/EvolutionComparison';
 import { GoalsPanel } from '@/components/GoalsPanel';
 import { TDEECalculator } from '@/components/TDEECalculator';
+import { WeightTrendChart } from '@/components/WeightTrendChart';
 import { toast } from 'sonner';
 
 interface BodyEvolution {
@@ -529,6 +530,9 @@ export default function Evolution() {
             </CardContent>
           </Card>
         )}
+
+        {/* Weight Trend Analysis */}
+        <WeightTrendChart records={records.map(r => ({ date: r.date, weight: r.weight }))} />
 
         {/* Evolution Comparison */}
         <EvolutionComparison records={records} />
