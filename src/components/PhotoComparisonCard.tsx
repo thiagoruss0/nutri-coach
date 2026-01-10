@@ -1,10 +1,10 @@
 import { useState, useMemo } from 'react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { Camera, Plus, Trash2, ZoomIn, ArrowRight, ImageOff, TrendingDown, TrendingUp } from 'lucide-react';
+import { Camera, Plus, Trash2, ZoomIn, ImageOff, TrendingDown, TrendingUp } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
   SelectContent,
@@ -31,7 +31,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { useProgressPhotos, PhotoType, ProgressPhoto } from '@/hooks/useProgressPhotos';
 import { PhotoUploadDialog } from './PhotoUploadDialog';
-import { supabase } from '@/integrations/supabase/client';
+import { PhotoAIAnalysis } from './PhotoAIAnalysis';
 
 interface PhotoComparisonCardProps {
   bodyEvolutionRecords?: Array<{
@@ -330,6 +330,17 @@ export function PhotoComparisonCard({ bodyEvolutionRecords = [] }: PhotoComparis
                     </Badge>
                   )}
                 </div>
+              )}
+
+              {/* AI Photo Analysis */}
+              {photo1 && photo2 && (
+                <PhotoAIAnalysis
+                  beforeImageUrl={photo1.photo_url}
+                  afterImageUrl={photo2.photo_url}
+                  photoType={selectedPhotoType}
+                  beforeData={evolution1}
+                  afterData={evolution2}
+                />
               )}
             </div>
           )}
