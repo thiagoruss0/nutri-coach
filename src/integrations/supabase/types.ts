@@ -150,6 +150,7 @@ export type Database = {
           dinner_protein_pct: number
           fat_per_kg: number
           goal: string
+          goal_deadline: string | null
           id: string
           lunch_carbs_pct: number
           lunch_fat_pct: number
@@ -165,6 +166,8 @@ export type Database = {
           supper_enabled: boolean | null
           supper_fat_pct: number | null
           supper_protein_pct: number | null
+          target_body_fat: number | null
+          target_weight: number | null
           threshold_calories_high: number | null
           threshold_calories_low: number | null
           threshold_carbs_low: number | null
@@ -185,6 +188,7 @@ export type Database = {
           dinner_protein_pct?: number
           fat_per_kg?: number
           goal?: string
+          goal_deadline?: string | null
           id?: string
           lunch_carbs_pct?: number
           lunch_fat_pct?: number
@@ -200,6 +204,8 @@ export type Database = {
           supper_enabled?: boolean | null
           supper_fat_pct?: number | null
           supper_protein_pct?: number | null
+          target_body_fat?: number | null
+          target_weight?: number | null
           threshold_calories_high?: number | null
           threshold_calories_low?: number | null
           threshold_carbs_low?: number | null
@@ -220,6 +226,7 @@ export type Database = {
           dinner_protein_pct?: number
           fat_per_kg?: number
           goal?: string
+          goal_deadline?: string | null
           id?: string
           lunch_carbs_pct?: number
           lunch_fat_pct?: number
@@ -235,6 +242,8 @@ export type Database = {
           supper_enabled?: boolean | null
           supper_fat_pct?: number | null
           supper_protein_pct?: number | null
+          target_body_fat?: number | null
+          target_weight?: number | null
           threshold_calories_high?: number | null
           threshold_calories_low?: number | null
           threshold_carbs_low?: number | null
