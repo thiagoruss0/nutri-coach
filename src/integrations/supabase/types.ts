@@ -16,33 +16,63 @@ export type Database = {
     Tables: {
       body_evolution: {
         Row: {
+          bmi: number | null
+          bmr: number | null
           body_fat_percentage: number | null
+          body_water: number | null
           created_at: string
           date: string
           id: string
+          inbody_score: number | null
+          mineral_mass: number | null
           muscle_mass: number | null
           notes: string | null
+          protein_mass: number | null
+          report_file_path: string | null
+          report_source: string | null
+          skeletal_muscle_mass: number | null
           user_id: string
+          visceral_fat_level: number | null
           weight: number
         }
         Insert: {
+          bmi?: number | null
+          bmr?: number | null
           body_fat_percentage?: number | null
+          body_water?: number | null
           created_at?: string
           date?: string
           id?: string
+          inbody_score?: number | null
+          mineral_mass?: number | null
           muscle_mass?: number | null
           notes?: string | null
+          protein_mass?: number | null
+          report_file_path?: string | null
+          report_source?: string | null
+          skeletal_muscle_mass?: number | null
           user_id: string
+          visceral_fat_level?: number | null
           weight: number
         }
         Update: {
+          bmi?: number | null
+          bmr?: number | null
           body_fat_percentage?: number | null
+          body_water?: number | null
           created_at?: string
           date?: string
           id?: string
+          inbody_score?: number | null
+          mineral_mass?: number | null
           muscle_mass?: number | null
           notes?: string | null
+          protein_mass?: number | null
+          report_file_path?: string | null
+          report_source?: string | null
+          skeletal_muscle_mass?: number | null
           user_id?: string
+          visceral_fat_level?: number | null
           weight?: number
         }
         Relationships: []

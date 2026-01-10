@@ -8,10 +8,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { TrendingUp, Plus, Scale, Percent, Activity } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { TrendingUp, Plus, Scale, Percent, Activity, Upload, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { BodyReportUpload } from '@/components/BodyReportUpload';
+import { ExtractedDataReview } from '@/components/ExtractedDataReview';
+import { toast } from 'sonner';
 
 interface BodyEvolution {
   id: string;
@@ -20,6 +24,32 @@ interface BodyEvolution {
   body_fat_percentage: number | null;
   muscle_mass: number | null;
   notes: string | null;
+  report_source: string | null;
+  inbody_score: number | null;
+  skeletal_muscle_mass: number | null;
+  body_water: number | null;
+  protein_mass: number | null;
+  mineral_mass: number | null;
+  bmi: number | null;
+  bmr: number | null;
+  visceral_fat_level: number | null;
+  report_file_path: string | null;
+}
+
+interface ExtractedData {
+  report_source: string | null;
+  date: string | null;
+  weight: number | null;
+  body_fat_percentage: number | null;
+  skeletal_muscle_mass: number | null;
+  muscle_mass: number | null;
+  body_water: number | null;
+  protein_mass: number | null;
+  mineral_mass: number | null;
+  bmi: number | null;
+  bmr: number | null;
+  visceral_fat_level: number | null;
+  inbody_score: number | null;
 }
 
 export default function Evolution() {
@@ -27,8 +57,11 @@ export default function Evolution() {
   const [records, setRecords] = useState<BodyEvolution[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [mode, setMode] = useState<'select' | 'manual' | 'upload' | 'review'>('select');
+  const [extractedData, setExtractedData] = useState<ExtractedData | null>(null);
+  const [uploadedFilePath, setUploadedFilePath] = useState<string | null>(null);
 
-  // Form states
+  // Form states for manual entry
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [weight, setWeight] = useState('');
   const [bodyFat, setBodyFat] = useState('');
@@ -55,7 +88,7 @@ export default function Evolution() {
     setLoading(false);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
 
@@ -73,20 +106,71 @@ export default function Evolution() {
 
     if (!error) {
       await fetchRecords();
-      setDialogOpen(false);
-      setWeight('');
-      setBodyFat('');
-      setMuscleMass('');
-      setNotes('');
+      closeDialog();
+      toast.success('Registro salvo com sucesso!');
+    } else {
+      toast.error('Erro ao salvar registro');
     }
     setSaving(false);
+  };
+
+  const handleExtractedDataConfirm = async (data: ExtractedData) => {
+    if (!user) return;
+
+    setSaving(true);
+    const { error } = await supabase
+      .from('body_evolution')
+      .upsert({
+        user_id: user.id,
+        date: data.date || format(new Date(), 'yyyy-MM-dd'),
+        weight: data.weight,
+        body_fat_percentage: data.body_fat_percentage,
+        muscle_mass: data.muscle_mass,
+        skeletal_muscle_mass: data.skeletal_muscle_mass,
+        body_water: data.body_water,
+        protein_mass: data.protein_mass,
+        mineral_mass: data.mineral_mass,
+        bmi: data.bmi,
+        bmr: data.bmr,
+        visceral_fat_level: data.visceral_fat_level,
+        inbody_score: data.inbody_score,
+        report_source: data.report_source,
+        report_file_path: uploadedFilePath,
+      }, { onConflict: 'user_id,date' });
+
+    if (!error) {
+      await fetchRecords();
+      closeDialog();
+      toast.success('Dados do relatório salvos com sucesso!');
+    } else {
+      toast.error('Erro ao salvar dados');
+    }
+    setSaving(false);
+  };
+
+  const handleDataExtracted = (data: ExtractedData, filePath: string) => {
+    setExtractedData(data);
+    setUploadedFilePath(filePath);
+    setMode('review');
+  };
+
+  const closeDialog = () => {
+    setDialogOpen(false);
+    setMode('select');
+    setExtractedData(null);
+    setUploadedFilePath(null);
+    setWeight('');
+    setBodyFat('');
+    setMuscleMass('');
+    setNotes('');
+    setDate(format(new Date(), 'yyyy-MM-dd'));
   };
 
   const chartData = records.map(r => ({
     date: format(new Date(r.date), 'dd/MM', { locale: ptBR }),
     Peso: r.weight,
     'Gordura (%)': r.body_fat_percentage,
-    'Massa Magra': r.muscle_mass,
+    'Massa Magra': r.muscle_mass || r.skeletal_muscle_mass,
   }));
 
   if (loading) {
@@ -121,74 +205,146 @@ export default function Evolution() {
             <h1 className="font-display text-4xl">Evolução Corporal</h1>
           </div>
 
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+          <Dialog open={dialogOpen} onOpenChange={(open) => {
+            if (!open) closeDialog();
+            else setDialogOpen(true);
+          }}>
             <DialogTrigger asChild>
               <Button className="gradient-primary glow-primary">
                 <Plus className="w-4 h-4 mr-2" />
                 Novo Registro
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-w-md">
               <DialogHeader>
-                <DialogTitle className="font-display text-2xl">Registrar Medidas</DialogTitle>
+                <DialogTitle className="font-display text-2xl">
+                  {mode === 'select' && 'Adicionar Registro'}
+                  {mode === 'manual' && 'Entrada Manual'}
+                  {mode === 'upload' && 'Upload de Relatório'}
+                  {mode === 'review' && 'Revisar Dados'}
+                </DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-                <div className="space-y-2">
-                  <Label htmlFor="evo-date">Data</Label>
-                  <Input
-                    id="evo-date"
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    required
-                  />
+
+              {mode === 'select' && (
+                <div className="space-y-4 mt-4">
+                  <p className="text-sm text-muted-foreground">
+                    Como você deseja adicionar os dados?
+                  </p>
+                  
+                  <Button
+                    variant="outline"
+                    className="w-full h-auto py-4 flex items-start gap-4"
+                    onClick={() => setMode('upload')}
+                  >
+                    <div className="w-12 h-12 rounded-xl gradient-primary flex items-center justify-center shrink-0">
+                      <Upload className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="text-left">
+                      <p className="font-medium">Upload de Relatório</p>
+                      <p className="text-sm text-muted-foreground">
+                        Envie foto ou PDF do InBody/Fitdays. A IA extrai os dados automaticamente.
+                      </p>
+                    </div>
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    className="w-full h-auto py-4 flex items-start gap-4"
+                    onClick={() => setMode('manual')}
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center shrink-0">
+                      <FileText className="w-6 h-6 text-muted-foreground" />
+                    </div>
+                    <div className="text-left">
+                      <p className="font-medium">Entrada Manual</p>
+                      <p className="text-sm text-muted-foreground">
+                        Digite os valores manualmente.
+                      </p>
+                    </div>
+                  </Button>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+              )}
+
+              {mode === 'manual' && (
+                <form onSubmit={handleManualSubmit} className="space-y-4 mt-4">
                   <div className="space-y-2">
-                    <Label htmlFor="evo-weight">Peso (kg) *</Label>
+                    <Label htmlFor="evo-date">Data</Label>
                     <Input
-                      id="evo-weight"
-                      type="number"
-                      step="0.1"
-                      value={weight}
-                      onChange={(e) => setWeight(e.target.value)}
+                      id="evo-date"
+                      type="date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
                       required
                     />
                   </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="evo-weight">Peso (kg) *</Label>
+                      <Input
+                        id="evo-weight"
+                        type="number"
+                        step="0.1"
+                        value={weight}
+                        onChange={(e) => setWeight(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="evo-fat">Gordura (%)</Label>
+                      <Input
+                        id="evo-fat"
+                        type="number"
+                        step="0.1"
+                        value={bodyFat}
+                        onChange={(e) => setBodyFat(e.target.value)}
+                      />
+                    </div>
+                  </div>
                   <div className="space-y-2">
-                    <Label htmlFor="evo-fat">Gordura (%)</Label>
+                    <Label htmlFor="evo-muscle">Massa Magra (kg)</Label>
                     <Input
-                      id="evo-fat"
+                      id="evo-muscle"
                       type="number"
                       step="0.1"
-                      value={bodyFat}
-                      onChange={(e) => setBodyFat(e.target.value)}
+                      value={muscleMass}
+                      onChange={(e) => setMuscleMass(e.target.value)}
                     />
                   </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="evo-muscle">Massa Magra (kg)</Label>
-                  <Input
-                    id="evo-muscle"
-                    type="number"
-                    step="0.1"
-                    value={muscleMass}
-                    onChange={(e) => setMuscleMass(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="evo-notes">Observações</Label>
-                  <Input
-                    id="evo-notes"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Ex: pós-refeição, jejum, etc."
-                  />
-                </div>
-                <Button type="submit" className="w-full gradient-primary" disabled={saving}>
-                  {saving ? 'Salvando...' : 'Salvar'}
-                </Button>
-              </form>
+                  <div className="space-y-2">
+                    <Label htmlFor="evo-notes">Observações</Label>
+                    <Input
+                      id="evo-notes"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Ex: pós-refeição, jejum, etc."
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <Button type="button" variant="outline" onClick={() => setMode('select')} className="flex-1">
+                      Voltar
+                    </Button>
+                    <Button type="submit" className="flex-1 gradient-primary" disabled={saving}>
+                      {saving ? 'Salvando...' : 'Salvar'}
+                    </Button>
+                  </div>
+                </form>
+              )}
+
+              {mode === 'upload' && (
+                <BodyReportUpload
+                  onDataExtracted={handleDataExtracted}
+                  onCancel={() => setMode('select')}
+                />
+              )}
+
+              {mode === 'review' && extractedData && (
+                <ExtractedDataReview
+                  data={extractedData}
+                  onConfirm={handleExtractedDataConfirm}
+                  onCancel={() => setMode('upload')}
+                  saving={saving}
+                />
+              )}
             </DialogContent>
           </Dialog>
         </div>
@@ -231,7 +387,7 @@ export default function Evolution() {
               </Card>
             )}
 
-            {latestRecord.muscle_mass && (
+            {(latestRecord.muscle_mass || latestRecord.skeletal_muscle_mass) && (
               <Card>
                 <CardContent className="pt-6">
                   <div className="flex items-center gap-3">
@@ -239,14 +395,70 @@ export default function Evolution() {
                       <Activity className="w-6 h-6 text-secondary" />
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Massa Magra</p>
-                      <p className="font-display text-3xl">{latestRecord.muscle_mass} kg</p>
+                      <p className="text-sm text-muted-foreground">Massa Muscular</p>
+                      <p className="font-display text-3xl">
+                        {latestRecord.skeletal_muscle_mass || latestRecord.muscle_mass} kg
+                      </p>
                     </div>
                   </div>
                 </CardContent>
               </Card>
             )}
           </div>
+        )}
+
+        {/* InBody Score Card */}
+        {latestRecord?.inbody_score && (
+          <Card className="border-primary/30">
+            <CardContent className="pt-6">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="w-16 h-16 rounded-full gradient-primary flex items-center justify-center">
+                    <span className="font-display text-2xl text-white">{latestRecord.inbody_score}</span>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Pontuação {latestRecord.report_source || 'InBody'}</p>
+                    <p className="font-display text-xl">
+                      {latestRecord.inbody_score >= 80 ? 'Excelente!' : 
+                       latestRecord.inbody_score >= 70 ? 'Bom' : 
+                       latestRecord.inbody_score >= 60 ? 'Regular' : 'Precisa melhorar'}
+                    </p>
+                  </div>
+                </div>
+                {latestRecord.report_source && (
+                  <Badge variant="outline">{latestRecord.report_source}</Badge>
+                )}
+              </div>
+
+              {/* Additional metrics from InBody/Fitdays */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t">
+                {latestRecord.body_water && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">Água Corporal</p>
+                    <p className="font-medium">{latestRecord.body_water} L</p>
+                  </div>
+                )}
+                {latestRecord.bmr && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">Taxa Metabólica</p>
+                    <p className="font-medium">{latestRecord.bmr} kcal</p>
+                  </div>
+                )}
+                {latestRecord.bmi && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">IMC</p>
+                    <p className="font-medium">{latestRecord.bmi}</p>
+                  </div>
+                )}
+                {latestRecord.visceral_fat_level && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">Gordura Visceral</p>
+                    <p className="font-medium">Nível {latestRecord.visceral_fat_level}</p>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
         )}
 
         {/* Chart */}
@@ -324,7 +536,7 @@ export default function Evolution() {
                       <th className="text-right py-3 px-2 text-sm font-medium text-muted-foreground">Peso</th>
                       <th className="text-right py-3 px-2 text-sm font-medium text-muted-foreground">Gordura</th>
                       <th className="text-right py-3 px-2 text-sm font-medium text-muted-foreground">Massa Magra</th>
-                      <th className="text-left py-3 px-2 text-sm font-medium text-muted-foreground">Notas</th>
+                      <th className="text-center py-3 px-2 text-sm font-medium text-muted-foreground">Fonte</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -338,10 +550,18 @@ export default function Evolution() {
                           {record.body_fat_percentage ? `${record.body_fat_percentage}%` : '-'}
                         </td>
                         <td className="text-right py-3 px-2">
-                          {record.muscle_mass ? `${record.muscle_mass} kg` : '-'}
+                          {record.skeletal_muscle_mass || record.muscle_mass 
+                            ? `${record.skeletal_muscle_mass || record.muscle_mass} kg` 
+                            : '-'}
                         </td>
-                        <td className="py-3 px-2 text-muted-foreground text-sm">
-                          {record.notes || '-'}
+                        <td className="text-center py-3 px-2">
+                          {record.report_source ? (
+                            <Badge variant="secondary" className="text-xs">
+                              {record.report_source}
+                            </Badge>
+                          ) : (
+                            <span className="text-muted-foreground text-sm">Manual</span>
+                          )}
                         </td>
                       </tr>
                     ))}
