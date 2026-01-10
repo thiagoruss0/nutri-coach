@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { Camera, Plus, Trash2, ZoomIn, ImageOff, TrendingDown, TrendingUp } from 'lucide-react';
+import { Camera, Plus, Trash2, ZoomIn, ImageOff, TrendingDown, TrendingUp, LayoutGrid, SlidersHorizontal } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -29,9 +29,11 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useProgressPhotos, PhotoType, ProgressPhoto } from '@/hooks/useProgressPhotos';
 import { PhotoUploadDialog } from './PhotoUploadDialog';
 import { PhotoAIAnalysis } from './PhotoAIAnalysis';
+import { PhotoComparisonSlider } from './PhotoComparisonSlider';
 
 interface PhotoComparisonCardProps {
   bodyEvolutionRecords?: Array<{
@@ -48,6 +50,8 @@ const photoTypeLabels: Record<PhotoType, string> = {
   back: 'Costas',
 };
 
+type ViewMode = 'grid' | 'slider';
+
 export function PhotoComparisonCard({ bodyEvolutionRecords = [] }: PhotoComparisonCardProps) {
   const {
     photos,
@@ -63,6 +67,7 @@ export function PhotoComparisonCard({ bodyEvolutionRecords = [] }: PhotoComparis
   const [date2, setDate2] = useState<string>('');
   const [zoomPhoto, setZoomPhoto] = useState<ProgressPhoto | null>(null);
   const [deleteConfirmPhoto, setDeleteConfirmPhoto] = useState<ProgressPhoto | null>(null);
+  const [viewMode, setViewMode] = useState<ViewMode>('grid');
 
   const datesWithPhotos = useMemo(() => getDatesWithPhotos(), [photos]);
 
@@ -124,10 +129,26 @@ export function PhotoComparisonCard({ bodyEvolutionRecords = [] }: PhotoComparis
             <Camera className="h-5 w-5" />
             Comparação de Fotos
           </CardTitle>
-          <Button size="sm" onClick={() => setUploadDialogOpen(true)}>
-            <Plus className="h-4 w-4 mr-1" />
-            Adicionar Foto
-          </Button>
+          <div className="flex items-center gap-2">
+            <ToggleGroup
+              type="single"
+              value={viewMode}
+              onValueChange={(value) => value && setViewMode(value as ViewMode)}
+              className="hidden sm:flex"
+            >
+              <ToggleGroupItem value="grid" aria-label="Visualização em grade" size="sm">
+                <LayoutGrid className="h-4 w-4" />
+              </ToggleGroupItem>
+              <ToggleGroupItem value="slider" aria-label="Visualização em slider" size="sm">
+                <SlidersHorizontal className="h-4 w-4" />
+              </ToggleGroupItem>
+            </ToggleGroup>
+            <Button size="sm" onClick={() => setUploadDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-1" />
+              <span className="hidden sm:inline">Adicionar Foto</span>
+              <span className="sm:hidden">Foto</span>
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           {photos.length === 0 ? (
@@ -194,111 +215,144 @@ export function PhotoComparisonCard({ bodyEvolutionRecords = [] }: PhotoComparis
               </div>
 
               {/* Photo Comparison */}
-              <div className="grid grid-cols-2 gap-4">
-                {/* Photo 1 */}
+              {viewMode === 'slider' && photo1 && photo2 ? (
                 <div className="space-y-2">
-                  <div className="relative aspect-[3/4] bg-muted rounded-lg overflow-hidden">
-                    {photo1 ? (
-                      <>
-                        <img
-                          src={photo1.photo_url}
-                          alt={`Foto ${photoTypeLabels[selectedPhotoType]} - ${formatDate(date1)}`}
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute bottom-2 right-2 flex gap-1">
-                          <Button
-                            size="icon"
-                            variant="secondary"
-                            className="h-8 w-8"
-                            onClick={() => setZoomPhoto(photo1)}
-                          >
-                            <ZoomIn className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="destructive"
-                            className="h-8 w-8"
-                            onClick={() => setDeleteConfirmPhoto(photo1)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground">
-                        <ImageOff className="h-8 w-8 mb-2" />
-                        <p className="text-xs text-center px-2">
-                          {date1
-                            ? `Sem foto de ${photoTypeLabels[selectedPhotoType].toLowerCase()}`
-                            : 'Selecione uma data'}
-                        </p>
+                  <PhotoComparisonSlider
+                    beforeImageUrl={photo1.photo_url}
+                    afterImageUrl={photo2.photo_url}
+                    beforeLabel={formatDate(date1)}
+                    afterLabel={formatDate(date2)}
+                  />
+                  <div className="grid grid-cols-2 gap-4">
+                    {evolution1 && (
+                      <div className="text-center text-sm">
+                        <p className="font-medium">{evolution1.weight} kg</p>
+                        {evolution1.body_fat_percentage && (
+                          <p className="text-muted-foreground">
+                            {evolution1.body_fat_percentage}% gordura
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {evolution2 && (
+                      <div className="text-center text-sm">
+                        <p className="font-medium">{evolution2.weight} kg</p>
+                        {evolution2.body_fat_percentage && (
+                          <p className="text-muted-foreground">
+                            {evolution2.body_fat_percentage}% gordura
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
-                  {evolution1 && (
-                    <div className="text-center text-sm">
-                      <p className="font-medium">{evolution1.weight} kg</p>
-                      {evolution1.body_fat_percentage && (
-                        <p className="text-muted-foreground">
-                          {evolution1.body_fat_percentage}% gordura
-                        </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-4">
+                  {/* Photo 1 */}
+                  <div className="space-y-2">
+                    <div className="relative aspect-[3/4] bg-muted rounded-lg overflow-hidden">
+                      {photo1 ? (
+                        <>
+                          <img
+                            src={photo1.photo_url}
+                            alt={`Foto ${photoTypeLabels[selectedPhotoType]} - ${formatDate(date1)}`}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute bottom-2 right-2 flex gap-1">
+                            <Button
+                              size="icon"
+                              variant="secondary"
+                              className="h-8 w-8"
+                              onClick={() => setZoomPhoto(photo1)}
+                            >
+                              <ZoomIn className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="destructive"
+                              className="h-8 w-8"
+                              onClick={() => setDeleteConfirmPhoto(photo1)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground">
+                          <ImageOff className="h-8 w-8 mb-2" />
+                          <p className="text-xs text-center px-2">
+                            {date1
+                              ? `Sem foto de ${photoTypeLabels[selectedPhotoType].toLowerCase()}`
+                              : 'Selecione uma data'}
+                          </p>
+                        </div>
                       )}
                     </div>
-                  )}
-                </div>
+                    {evolution1 && (
+                      <div className="text-center text-sm">
+                        <p className="font-medium">{evolution1.weight} kg</p>
+                        {evolution1.body_fat_percentage && (
+                          <p className="text-muted-foreground">
+                            {evolution1.body_fat_percentage}% gordura
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
 
-                {/* Photo 2 */}
-                <div className="space-y-2">
-                  <div className="relative aspect-[3/4] bg-muted rounded-lg overflow-hidden">
-                    {photo2 ? (
-                      <>
-                        <img
-                          src={photo2.photo_url}
-                          alt={`Foto ${photoTypeLabels[selectedPhotoType]} - ${formatDate(date2)}`}
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute bottom-2 right-2 flex gap-1">
-                          <Button
-                            size="icon"
-                            variant="secondary"
-                            className="h-8 w-8"
-                            onClick={() => setZoomPhoto(photo2)}
-                          >
-                            <ZoomIn className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="destructive"
-                            className="h-8 w-8"
-                            onClick={() => setDeleteConfirmPhoto(photo2)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                  {/* Photo 2 */}
+                  <div className="space-y-2">
+                    <div className="relative aspect-[3/4] bg-muted rounded-lg overflow-hidden">
+                      {photo2 ? (
+                        <>
+                          <img
+                            src={photo2.photo_url}
+                            alt={`Foto ${photoTypeLabels[selectedPhotoType]} - ${formatDate(date2)}`}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute bottom-2 right-2 flex gap-1">
+                            <Button
+                              size="icon"
+                              variant="secondary"
+                              className="h-8 w-8"
+                              onClick={() => setZoomPhoto(photo2)}
+                            >
+                              <ZoomIn className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="destructive"
+                              className="h-8 w-8"
+                              onClick={() => setDeleteConfirmPhoto(photo2)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground">
+                          <ImageOff className="h-8 w-8 mb-2" />
+                          <p className="text-xs text-center px-2">
+                            {date2
+                              ? `Sem foto de ${photoTypeLabels[selectedPhotoType].toLowerCase()}`
+                              : 'Selecione uma data'}
+                          </p>
                         </div>
-                      </>
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground">
-                        <ImageOff className="h-8 w-8 mb-2" />
-                        <p className="text-xs text-center px-2">
-                          {date2
-                            ? `Sem foto de ${photoTypeLabels[selectedPhotoType].toLowerCase()}`
-                            : 'Selecione uma data'}
-                        </p>
+                      )}
+                    </div>
+                    {evolution2 && (
+                      <div className="text-center text-sm">
+                        <p className="font-medium">{evolution2.weight} kg</p>
+                        {evolution2.body_fat_percentage && (
+                          <p className="text-muted-foreground">
+                            {evolution2.body_fat_percentage}% gordura
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
-                  {evolution2 && (
-                    <div className="text-center text-sm">
-                      <p className="font-medium">{evolution2.weight} kg</p>
-                      {evolution2.body_fat_percentage && (
-                        <p className="text-muted-foreground">
-                          {evolution2.body_fat_percentage}% gordura
-                        </p>
-                      )}
-                    </div>
-                  )}
                 </div>
-              </div>
+              )}
 
               {/* Difference Summary */}
               {weightDiff !== null && (
