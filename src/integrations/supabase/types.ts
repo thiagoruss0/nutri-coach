@@ -161,6 +161,15 @@ export type Database = {
           snack_carbs_pct: number
           snack_fat_pct: number
           snack_protein_pct: number
+          supper_carbs_pct: number | null
+          supper_enabled: boolean | null
+          supper_fat_pct: number | null
+          supper_protein_pct: number | null
+          threshold_calories_high: number | null
+          threshold_calories_low: number | null
+          threshold_carbs_low: number | null
+          threshold_protein_low: number | null
+          training_days: number[] | null
           updated_at: string
           user_id: string
         }
@@ -187,6 +196,15 @@ export type Database = {
           snack_carbs_pct?: number
           snack_fat_pct?: number
           snack_protein_pct?: number
+          supper_carbs_pct?: number | null
+          supper_enabled?: boolean | null
+          supper_fat_pct?: number | null
+          supper_protein_pct?: number | null
+          threshold_calories_high?: number | null
+          threshold_calories_low?: number | null
+          threshold_carbs_low?: number | null
+          threshold_protein_low?: number | null
+          training_days?: number[] | null
           updated_at?: string
           user_id: string
         }
@@ -213,6 +231,15 @@ export type Database = {
           snack_carbs_pct?: number
           snack_fat_pct?: number
           snack_protein_pct?: number
+          supper_carbs_pct?: number | null
+          supper_enabled?: boolean | null
+          supper_fat_pct?: number | null
+          supper_protein_pct?: number | null
+          threshold_calories_high?: number | null
+          threshold_calories_low?: number | null
+          threshold_carbs_low?: number | null
+          threshold_protein_low?: number | null
+          training_days?: number[] | null
           updated_at?: string
           user_id?: string
         }

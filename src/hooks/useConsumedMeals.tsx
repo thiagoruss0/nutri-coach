@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 
-export type MealType = 'post_workout' | 'breakfast' | 'lunch' | 'snack' | 'dinner';
+export type MealType = 'post_workout' | 'breakfast' | 'lunch' | 'snack' | 'dinner' | 'supper';
 
 export interface ConsumedMeal {
   id: string;
@@ -85,6 +85,25 @@ export function useConsumedMeals(date: string) {
     }
   };
 
+  const deleteMeal = async (mealType: MealType) => {
+    if (!user) return;
+
+    try {
+      const { error } = await supabase
+        .from('consumed_meals')
+        .delete()
+        .eq('user_id', user.id)
+        .eq('date', date)
+        .eq('meal_type', mealType);
+
+      if (error) throw error;
+
+      setMeals(prev => prev.filter(m => m.meal_type !== mealType));
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
   const getMealByType = (type: MealType): ConsumedMeal | undefined => {
     return meals.find(m => m.meal_type === type);
   };
@@ -97,5 +116,5 @@ export function useConsumedMeals(date: string) {
       sum + (Number(m.protein_grams) * 4) + (Number(m.carbs_grams) * 4) + (Number(m.fat_grams) * 9), 0),
   };
 
-  return { meals, loading, error, upsertMeal, getMealByType, totalConsumed, refetch: fetchMeals };
+  return { meals, loading, error, upsertMeal, deleteMeal, getMealByType, totalConsumed, refetch: fetchMeals };
 }

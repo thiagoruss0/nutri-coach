@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { MealType, ConsumedMeal } from '@/hooks/useConsumedMeals';
-import { Check, Pencil, Plus, Utensils, Coffee, Sandwich, Apple, Moon, Dumbbell } from 'lucide-react';
+import { Check, Pencil, Plus, Utensils, Coffee, Apple, Moon, Dumbbell, Cookie } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface MealCardProps {
@@ -21,6 +21,7 @@ const mealLabels: Record<MealType, { label: string; icon: React.ElementType }> =
   lunch: { label: 'Almoço', icon: Utensils },
   snack: { label: 'Lanche', icon: Apple },
   dinner: { label: 'Jantar', icon: Moon },
+  supper: { label: 'Ceia', icon: Cookie },
 };
 
 export function MealCard({ mealType, consumed, planned, onSave }: MealCardProps) {
