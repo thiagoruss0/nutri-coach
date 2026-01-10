@@ -219,7 +219,7 @@ export default function Evolution() {
                 Novo Registro
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-md">
+            <DialogContent className="max-w-lg sm:max-w-xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle className="font-display text-2xl">
                   {mode === 'select' && 'Adicionar Registro'}
@@ -237,15 +237,15 @@ export default function Evolution() {
                   
                   <Button
                     variant="outline"
-                    className="w-full h-auto py-4 flex items-start gap-4"
+                    className="w-full h-auto min-h-[80px] py-4 flex items-center gap-4 text-left"
                     onClick={() => setMode('upload')}
                   >
-                    <div className="w-12 h-12 rounded-xl gradient-primary flex items-center justify-center shrink-0">
+                    <div className="w-12 h-12 rounded-xl gradient-primary flex items-center justify-center flex-shrink-0">
                       <Upload className="w-6 h-6 text-white" />
                     </div>
-                    <div className="text-left">
+                    <div className="flex-1 min-w-0">
                       <p className="font-medium">Upload de Relatório</p>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-sm text-muted-foreground line-clamp-2">
                         Envie foto ou PDF do InBody/Fitdays. A IA extrai os dados automaticamente.
                       </p>
                     </div>
@@ -253,15 +253,15 @@ export default function Evolution() {
 
                   <Button
                     variant="outline"
-                    className="w-full h-auto py-4 flex items-start gap-4"
+                    className="w-full h-auto min-h-[80px] py-4 flex items-center gap-4 text-left"
                     onClick={() => setMode('manual')}
                   >
-                    <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center shrink-0">
+                    <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center flex-shrink-0">
                       <FileText className="w-6 h-6 text-muted-foreground" />
                     </div>
-                    <div className="text-left">
+                    <div className="flex-1 min-w-0">
                       <p className="font-medium">Entrada Manual</p>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-sm text-muted-foreground line-clamp-2">
                         Digite os valores manualmente.
                       </p>
                     </div>

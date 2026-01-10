@@ -164,12 +164,6 @@ export function BodyReportUpload({ onDataExtracted, onCancel }: BodyReportUpload
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="font-display text-xl">Upload de Relatório</h3>
-        <Button variant="ghost" size="icon" onClick={onCancel}>
-          <X className="w-4 h-4" />
-        </Button>
-      </div>
 
       <Card 
         className="border-2 border-dashed cursor-pointer hover:border-primary/50 transition-colors"
