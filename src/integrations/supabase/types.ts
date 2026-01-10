@@ -137,6 +137,47 @@ export type Database = {
         }
         Relationships: []
       }
+      progress_photos: {
+        Row: {
+          body_evolution_id: string | null
+          created_at: string
+          date: string
+          id: string
+          notes: string | null
+          photo_type: string
+          photo_url: string
+          user_id: string
+        }
+        Insert: {
+          body_evolution_id?: string | null
+          created_at?: string
+          date?: string
+          id?: string
+          notes?: string | null
+          photo_type: string
+          photo_url: string
+          user_id: string
+        }
+        Update: {
+          body_evolution_id?: string | null
+          created_at?: string
+          date?: string
+          id?: string
+          notes?: string | null
+          photo_type?: string
+          photo_url?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "progress_photos_body_evolution_id_fkey"
+            columns: ["body_evolution_id"]
+            isOneToOne: false
+            referencedRelation: "body_evolution"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_configurations: {
         Row: {
           breakfast_carbs_pct: number

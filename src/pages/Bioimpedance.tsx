@@ -14,6 +14,7 @@ import { BodyReportUpload } from '@/components/BodyReportUpload';
 import { ExtractedDataReview } from '@/components/ExtractedDataReview';
 import { EvolutionComparison } from '@/components/EvolutionComparison';
 import { AIAnalysisCard } from '@/components/AIAnalysisCard';
+import { PhotoComparisonCard } from '@/components/PhotoComparisonCard';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, AreaChart, Area } from 'recharts';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -502,6 +503,16 @@ export default function Bioimpedance() {
             </CardContent>
           </Card>
         )}
+
+        {/* Photo Comparison Section */}
+        <PhotoComparisonCard 
+          bodyEvolutionRecords={records.map(r => ({
+            date: r.date,
+            weight: r.weight,
+            body_fat_percentage: r.body_fat_percentage,
+            muscle_mass: r.muscle_mass,
+          }))}
+        />
 
         {/* Comparison Section */}
         <EvolutionComparison records={records} />
