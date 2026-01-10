@@ -17,6 +17,7 @@ import { BodyReportUpload } from '@/components/BodyReportUpload';
 import { ExtractedDataReview } from '@/components/ExtractedDataReview';
 import { EvolutionComparison } from '@/components/EvolutionComparison';
 import { GoalsPanel } from '@/components/GoalsPanel';
+import { TDEECalculator } from '@/components/TDEECalculator';
 import { toast } from 'sonner';
 
 interface BodyEvolution {
@@ -531,6 +532,14 @@ export default function Evolution() {
 
         {/* Evolution Comparison */}
         <EvolutionComparison records={records} />
+
+        {/* TDEE Calculator */}
+        <TDEECalculator 
+          bmrFromBioimpedance={latestRecord?.bmr}
+          currentWeight={latestRecord?.weight}
+          bodyFatPercentage={latestRecord?.body_fat_percentage}
+          skeletalMuscleMass={latestRecord?.skeletal_muscle_mass}
+        />
 
         {/* History Table */}
         {records.length > 0 && (
