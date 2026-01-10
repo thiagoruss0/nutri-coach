@@ -30,11 +30,14 @@ export function AppHeader() {
             <Link to="/">
               <Button variant="ghost" size="sm">Dashboard</Button>
             </Link>
-            <Link to="/settings">
-              <Button variant="ghost" size="sm">Configurações</Button>
-            </Link>
             <Link to="/evolution">
               <Button variant="ghost" size="sm">Evolução</Button>
+            </Link>
+            <Link to="/bioimpedance">
+              <Button variant="ghost" size="sm">Bioimpedância</Button>
+            </Link>
+            <Link to="/settings">
+              <Button variant="ghost" size="sm">Configurações</Button>
             </Link>
           </nav>
 
@@ -52,15 +55,19 @@ export function AppHeader() {
               <DropdownMenuItem asChild className="md:hidden">
                 <Link to="/">Dashboard</Link>
               </DropdownMenuItem>
+              <DropdownMenuItem asChild className="md:hidden">
+                <Link to="/evolution">Evolução</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="md:hidden">
+                <Link to="/bioimpedance">Bioimpedância</Link>
+              </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link to="/settings" className="flex items-center gap-2">
                   <Settings className="w-4 h-4" />
                   Configurações
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild className="md:hidden">
-                <Link to="/evolution">Evolução</Link>
-              </DropdownMenuItem>
+              <DropdownMenuSeparator />
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleSignOut} className="text-destructive">
                 <LogOut className="w-4 h-4 mr-2" />
