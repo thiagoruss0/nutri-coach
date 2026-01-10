@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useUserConfiguration } from '@/hooks/useUserConfiguration';
 import { AppHeader } from '@/components/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { BodyReportUpload } from '@/components/BodyReportUpload';
 import { ExtractedDataReview } from '@/components/ExtractedDataReview';
 import { EvolutionComparison } from '@/components/EvolutionComparison';
+import { AIAnalysisCard } from '@/components/AIAnalysisCard';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, AreaChart, Area } from 'recharts';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -113,6 +115,7 @@ function MetricCard({
 
 export default function Bioimpedance() {
   const { user, loading: authLoading } = useAuth();
+  const { config } = useUserConfiguration();
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [uploadStep, setUploadStep] = useState<'upload' | 'review'>('upload');
@@ -334,6 +337,33 @@ export default function Bioimpedance() {
               colorClass="from-pink-500 to-pink-600"
             />
           </div>
+        )}
+
+        {/* AI Analysis Section */}
+        {records.length >= 2 && (
+          <AIAnalysisCard 
+            records={records.map(r => ({
+              id: r.id,
+              date: r.date,
+              weight: r.weight,
+              body_fat_percentage: r.body_fat_percentage,
+              muscle_mass: r.muscle_mass || r.skeletal_muscle_mass,
+              body_water: r.body_water,
+              protein: r.protein_mass,
+              bone_mass: r.mineral_mass,
+              bmr: r.bmr,
+              metabolic_age: null,
+              visceral_fat: r.visceral_fat_level,
+              inbody_score: r.inbody_score,
+              source: r.report_source
+            }))}
+            goals={{
+              phase: config?.goal,
+              target_weight: config?.target_weight ?? undefined,
+              target_body_fat: config?.target_body_fat ?? undefined,
+              goal_deadline: config?.goal_deadline ?? undefined
+            }}
+          />
         )}
 
         {/* Charts Section */}
