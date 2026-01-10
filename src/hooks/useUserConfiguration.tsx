@@ -36,6 +36,9 @@ export interface UserConfiguration {
   threshold_protein_low: number;
   threshold_calories_low: number;
   threshold_calories_high: number;
+  target_weight: number | null;
+  target_body_fat: number | null;
+  goal_deadline: string | null;
 }
 
 export interface PhasePreset {
@@ -96,6 +99,9 @@ const defaultConfig: Omit<UserConfiguration, 'id' | 'user_id'> = {
   threshold_protein_low: 0.95,
   threshold_calories_low: 0.90,
   threshold_calories_high: 1.10,
+  target_weight: null,
+  target_body_fat: null,
+  goal_deadline: null,
 };
 
 export function useUserConfiguration() {

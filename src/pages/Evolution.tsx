@@ -15,6 +15,8 @@ import { ptBR } from 'date-fns/locale';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { BodyReportUpload } from '@/components/BodyReportUpload';
 import { ExtractedDataReview } from '@/components/ExtractedDataReview';
+import { EvolutionComparison } from '@/components/EvolutionComparison';
+import { GoalsPanel } from '@/components/GoalsPanel';
 import { toast } from 'sonner';
 
 interface BodyEvolution {
@@ -407,6 +409,12 @@ export default function Evolution() {
           </div>
         )}
 
+        {/* Goals Panel */}
+        <GoalsPanel 
+          currentWeight={latestRecord?.weight || null}
+          currentBodyFat={latestRecord?.body_fat_percentage || null}
+        />
+
         {/* InBody Score Card */}
         {latestRecord?.inbody_score && (
           <Card className="border-primary/30">
@@ -520,6 +528,9 @@ export default function Evolution() {
             </CardContent>
           </Card>
         )}
+
+        {/* Evolution Comparison */}
+        <EvolutionComparison records={records} />
 
         {/* History Table */}
         {records.length > 0 && (
