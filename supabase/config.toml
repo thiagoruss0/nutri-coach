@@ -1,1 +1,4 @@
 project_id = "zskglqapshlcspodkurn"
+
+[functions.analyze-body-report]
+verify_jwt = false
