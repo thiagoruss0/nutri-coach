@@ -18,6 +18,7 @@ import { GoalsPanel } from '@/components/GoalsPanel';
 import { TDEECalculator } from '@/components/TDEECalculator';
 import { WeightTrendChart } from '@/components/WeightTrendChart';
 import { WeightProjectionChart } from '@/components/WeightProjectionChart';
+import { CheckinHistoryCard } from '@/components/CheckinHistoryCard';
 import { useUserConfiguration } from '@/hooks/useUserConfiguration';
 import { toast } from 'sonner';
 
@@ -390,6 +391,9 @@ export default function Evolution() {
 
         {/* Weight Trend Analysis */}
         <WeightTrendChart records={records.map(r => ({ date: r.date, weight: r.weight }))} />
+
+        {/* Weekly Check-in History */}
+        <CheckinHistoryCard />
 
         {/* TDEE Calculator */}
         <TDEECalculator 

@@ -3,7 +3,7 @@ import { useUserConfiguration } from './useUserConfiguration';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
 
-export type GoalAlertType = 'weight_close' | 'weight_reached' | 'body_fat_close' | 'body_fat_reached' | 'deadline_warning';
+export type GoalAlertType = 'weight_close' | 'weight_reached' | 'body_fat_close' | 'body_fat_reached' | 'deadline_warning' | 'checkin_reminder';
 
 export interface GoalAlert {
   id: string;
@@ -12,7 +12,7 @@ export interface GoalAlert {
   message: string;
   progress: number;
   remaining: number;
-  icon: '🎯' | '🏆' | '🔥' | '💪' | '⏰';
+  icon: '🎯' | '🏆' | '🔥' | '💪' | '⏰' | '📊';
 }
 
 export function useGoalAlerts() {

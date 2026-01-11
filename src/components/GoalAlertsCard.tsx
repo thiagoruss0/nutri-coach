@@ -2,7 +2,7 @@ import { useGoalAlerts } from '@/hooks/useGoalAlerts';
 import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
-import { Target, Trophy, TrendingDown, Flame, Clock } from 'lucide-react';
+import { Target, Trophy, TrendingDown, Flame, Clock, BarChart3 } from 'lucide-react';
 
 const ICON_MAP = {
   '🎯': Target,
@@ -10,6 +10,7 @@ const ICON_MAP = {
   '💪': TrendingDown,
   '🔥': Flame,
   '⏰': Clock,
+  '📊': BarChart3,
 };
 
 export function GoalAlertsCard() {

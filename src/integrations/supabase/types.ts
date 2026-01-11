@@ -323,6 +323,7 @@ export type Database = {
         Row: {
           activity_level: string | null
           age: number | null
+          auto_adjust_deficit: boolean | null
           bmr_source: string | null
           breakfast_carbs_pct: number
           breakfast_fat_pct: number
@@ -370,6 +371,7 @@ export type Database = {
         Insert: {
           activity_level?: string | null
           age?: number | null
+          auto_adjust_deficit?: boolean | null
           bmr_source?: string | null
           breakfast_carbs_pct?: number
           breakfast_fat_pct?: number
@@ -417,6 +419,7 @@ export type Database = {
         Update: {
           activity_level?: string | null
           age?: number | null
+          auto_adjust_deficit?: boolean | null
           bmr_source?: string | null
           breakfast_carbs_pct?: number
           breakfast_fat_pct?: number
@@ -460,6 +463,57 @@ export type Database = {
           updated_at?: string
           use_tdee_based_targets?: boolean | null
           user_id?: string
+        }
+        Relationships: []
+      }
+      weekly_checkins: {
+        Row: {
+          actual_weight: number | null
+          adjustment_applied: boolean | null
+          created_at: string | null
+          deficit_after: number | null
+          deficit_before: number | null
+          expected_weight: number
+          id: string
+          notes: string | null
+          pace_status: string | null
+          updated_at: string | null
+          user_id: string
+          week_end: string
+          week_start: string
+          weight_deviation: number | null
+        }
+        Insert: {
+          actual_weight?: number | null
+          adjustment_applied?: boolean | null
+          created_at?: string | null
+          deficit_after?: number | null
+          deficit_before?: number | null
+          expected_weight: number
+          id?: string
+          notes?: string | null
+          pace_status?: string | null
+          updated_at?: string | null
+          user_id: string
+          week_end: string
+          week_start: string
+          weight_deviation?: number | null
+        }
+        Update: {
+          actual_weight?: number | null
+          adjustment_applied?: boolean | null
+          created_at?: string | null
+          deficit_after?: number | null
+          deficit_before?: number | null
+          expected_weight?: number
+          id?: string
+          notes?: string | null
+          pace_status?: string | null
+          updated_at?: string | null
+          user_id?: string
+          week_end?: string
+          week_start?: string
+          weight_deviation?: number | null
         }
         Relationships: []
       }
