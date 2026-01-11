@@ -17,6 +17,19 @@ export interface DeficitAdjustment {
   to: number;
 }
 
+export interface DailyWeightData {
+  date: string;
+  weight: number;
+}
+
+export interface DailyNutritionData {
+  date: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
 export interface MonthlyReport {
   id: string;
   user_id: string;
@@ -46,6 +59,8 @@ export interface MonthlyReport {
   ai_recommendations: string[];
   goal_progress_percentage: number | null;
   pace_status: string | null;
+  daily_weight_data: DailyWeightData[];
+  daily_nutrition_data: DailyNutritionData[];
   generated_at: string;
   created_at: string;
   updated_at: string;
@@ -80,6 +95,8 @@ export function useMonthlyReports() {
         deficit_adjustments: (report.deficit_adjustments as unknown as DeficitAdjustment[]) || [],
         ai_highlights: (report.ai_highlights as unknown as AIHighlight[]) || [],
         ai_recommendations: (report.ai_recommendations as unknown as string[]) || [],
+        daily_weight_data: (report.daily_weight_data as unknown as DailyWeightData[]) || [],
+        daily_nutrition_data: (report.daily_nutrition_data as unknown as DailyNutritionData[]) || [],
       })) as MonthlyReport[];
     },
     enabled: !!user,

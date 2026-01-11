@@ -2,6 +2,7 @@ import { forwardRef } from 'react';
 import { MonthlyReport, AIHighlight } from '@/hooks/useMonthlyReports';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { PDFLineChart, PDFMacroDistribution, PDFCalorieTrend } from './PDFCharts';
 
 interface MonthlyReportPDFProps {
   report: MonthlyReport;
@@ -361,6 +362,26 @@ export const MonthlyReportPDF = forwardRef<HTMLDivElement, MonthlyReportPDFProps
           )}
         </div>
 
+        {/* Weight Chart */}
+        {report.daily_weight_data && report.daily_weight_data.length >= 2 && (
+          <>
+            <div style={pdfStyles.divider} />
+            <div style={pdfStyles.section}>
+              <h3 style={pdfStyles.sectionTitle}>📉 Evolução de Peso no Mês</h3>
+              <PDFLineChart
+                data={report.daily_weight_data.map(d => ({
+                  date: format(new Date(d.date), 'dd/MM'),
+                  value: d.weight
+                }))}
+                color="#3b82f6"
+                height={140}
+                width={520}
+                unit=" kg"
+              />
+            </div>
+          </>
+        )}
+
         <div style={pdfStyles.divider} />
 
         {/* Check-ins */}
@@ -415,7 +436,37 @@ export const MonthlyReportPDF = forwardRef<HTMLDivElement, MonthlyReportPDFProps
               <div style={pdfStyles.statValue}>{report.avg_daily_fat?.toFixed(0) || '-'}g</div>
             </div>
           </div>
+
+          {/* Macro Distribution Chart */}
+          {(report.avg_daily_protein || report.avg_daily_carbs || report.avg_daily_fat) && (
+            <PDFMacroDistribution
+              protein={report.avg_daily_protein || 0}
+              carbs={report.avg_daily_carbs || 0}
+              fat={report.avg_daily_fat || 0}
+            />
+          )}
         </div>
+
+        {/* Calorie Trend Chart */}
+        {report.daily_nutrition_data && report.daily_nutrition_data.length >= 3 && (
+          <>
+            <div style={pdfStyles.divider} />
+            <div style={pdfStyles.section}>
+              <h3 style={pdfStyles.sectionTitle}>📊 Evolução de Calorias no Mês</h3>
+              <PDFCalorieTrend
+                data={report.daily_nutrition_data.map(d => ({
+                  date: format(new Date(d.date), 'dd/MM'),
+                  calories: d.calories
+                }))}
+                width={520}
+                height={100}
+              />
+              <div style={{ fontSize: '10px', color: '#6b7280', marginTop: '4px' }}>
+                Dias registrados: {report.days_logged}
+              </div>
+            </div>
+          </>
+        )}
 
         {/* AI Highlights */}
         {report.ai_highlights.length > 0 && (

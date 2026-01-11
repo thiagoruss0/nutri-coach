@@ -350,6 +350,20 @@ Responda usando a função generate_monthly_analysis.`;
       }
     }
 
+    // Prepare daily data for charts
+    const dailyWeightData = evolutionData?.map(e => ({
+      date: e.date,
+      weight: Number(e.weight),
+    })).filter(d => !isNaN(d.weight)) || [];
+
+    const dailyNutritionData = Object.entries(dailyTotals).map(([date, totals]) => ({
+      date,
+      calories: Math.round(totals.calories),
+      protein: Math.round(totals.protein),
+      carbs: Math.round(totals.carbs),
+      fat: Math.round(totals.fat),
+    })).sort((a, b) => a.date.localeCompare(b.date));
+
     // Save report to database
     const reportData = {
       user_id: user.id,
@@ -379,6 +393,8 @@ Responda usando a função generate_monthly_analysis.`;
       ai_recommendations: aiAnalysis.recommendations,
       goal_progress_percentage: goalProgress,
       pace_status: paceStatus,
+      daily_weight_data: dailyWeightData,
+      daily_nutrition_data: dailyNutritionData,
     };
 
     const { data: savedReport, error: saveError } = await supabase
