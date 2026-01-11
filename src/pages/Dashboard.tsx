@@ -7,6 +7,7 @@ import { MealsSection } from '@/components/MealsSection';
 import { ComparisonSection } from '@/components/ComparisonSection';
 import { AlertsPanel } from '@/components/AlertsPanel';
 import { WeeklySuggestionsPanel } from '@/components/WeeklySuggestionsPanel';
+import { PerformanceInput } from '@/components/PerformanceInput';
 import { useAlerts } from '@/hooks/useAlerts';
 import { useConsumedMeals } from '@/hooks/useConsumedMeals';
 
@@ -30,6 +31,9 @@ export default function Dashboard() {
 
         {/* Daily Alerts Panel */}
         <AlertsPanel alerts={alerts} isTrainingDay={isTrainingDay} />
+
+        {/* Performance Input - Only shown on training days */}
+        <PerformanceInput date={dateString} isTrainingDay={isTrainingDay} />
 
         <DailyOverview date={dateString} consumedMealsData={consumedMealsData} />
         
