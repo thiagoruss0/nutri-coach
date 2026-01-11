@@ -1,0 +1,170 @@
+import { useState, useCallback } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from './useAuth';
+
+export interface Food {
+  id: string;
+  name: string;
+  category: string | null;
+  serving_size: number;
+  serving_unit: string;
+  serving_description: string | null;
+  calories: number;
+  protein_grams: number;
+  carbs_grams: number;
+  fat_grams: number;
+  fiber_grams: number | null;
+  sodium_mg: number | null;
+  source: string;
+  user_id: string | null;
+}
+
+export interface NewFood {
+  name: string;
+  category?: string;
+  serving_size: number;
+  serving_unit?: string;
+  serving_description?: string;
+  calories: number;
+  protein_grams: number;
+  carbs_grams: number;
+  fat_grams: number;
+  fiber_grams?: number;
+  sodium_mg?: number;
+}
+
+// Daily values for %VD calculation (ANVISA 2000kcal reference)
+export const DAILY_VALUES = {
+  calories: 2000,
+  protein: 75,
+  carbs: 300,
+  fat: 55,
+  fiber: 25,
+  sodium: 2400,
+};
+
+export function calcPercentVD(value: number, macro: keyof typeof DAILY_VALUES): number {
+  return Math.round((value / DAILY_VALUES[macro]) * 100);
+}
+
+export function useFoods() {
+  const { user } = useAuth();
+  const [foods, setFoods] = useState<Food[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const searchFoods = useCallback(async (query: string): Promise<Food[]> => {
+    if (!query || query.length < 2) {
+      setFoods([]);
+      return [];
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const { data, error: searchError } = await supabase
+        .from('foods')
+        .select('*')
+        .or(`user_id.is.null${user ? `,user_id.eq.${user.id}` : ''}`)
+        .ilike('name', `%${query}%`)
+        .order('name')
+        .limit(20);
+
+      if (searchError) throw searchError;
+
+      const results = (data || []) as Food[];
+      setFoods(results);
+      return results;
+    } catch (err: any) {
+      setError(err.message);
+      return [];
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
+  const getFoodById = useCallback(async (id: string): Promise<Food | null> => {
+    try {
+      const { data, error } = await supabase
+        .from('foods')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (error) throw error;
+      return data as Food | null;
+    } catch (err: any) {
+      setError(err.message);
+      return null;
+    }
+  }, []);
+
+  const addCustomFood = useCallback(async (food: NewFood): Promise<Food | null> => {
+    if (!user) return null;
+
+    try {
+      const { data, error } = await supabase
+        .from('foods')
+        .insert({
+          ...food,
+          user_id: user.id,
+          source: 'custom',
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data as Food;
+    } catch (err: any) {
+      setError(err.message);
+      return null;
+    }
+  }, [user]);
+
+  const getFoodsByCategory = useCallback(async (category: string): Promise<Food[]> => {
+    try {
+      const { data, error } = await supabase
+        .from('foods')
+        .select('*')
+        .or(`user_id.is.null${user ? `,user_id.eq.${user.id}` : ''}`)
+        .eq('category', category)
+        .order('name');
+
+      if (error) throw error;
+      return (data || []) as Food[];
+    } catch (err: any) {
+      setError(err.message);
+      return [];
+    }
+  }, [user]);
+
+  const getCategories = useCallback(async (): Promise<string[]> => {
+    try {
+      const { data, error } = await supabase
+        .from('foods')
+        .select('category')
+        .or(`user_id.is.null${user ? `,user_id.eq.${user.id}` : ''}`)
+        .not('category', 'is', null);
+
+      if (error) throw error;
+
+      const categories = [...new Set((data || []).map(d => d.category).filter(Boolean))];
+      return categories as string[];
+    } catch (err: any) {
+      setError(err.message);
+      return [];
+    }
+  }, [user]);
+
+  return {
+    foods,
+    loading,
+    error,
+    searchFoods,
+    getFoodById,
+    addCustomFood,
+    getFoodsByCategory,
+    getCategories,
+  };
+}
