@@ -227,6 +227,36 @@ export type Database = {
           },
         ]
       }
+      performance_logs: {
+        Row: {
+          created_at: string
+          date: string
+          fatigue_level: number
+          id: string
+          notes: string | null
+          strength_level: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          date?: string
+          fatigue_level: number
+          id?: string
+          notes?: string | null
+          strength_level: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          fatigue_level?: number
+          id?: string
+          notes?: string | null
+          strength_level?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
