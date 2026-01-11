@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { Food } from './useFoods';
@@ -29,62 +29,70 @@ export function useMealItems(consumedMealId: string | null) {
   const [items, setItems] = useState<MealFoodItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
 
-  const fetchItems = useCallback(async () => {
-    // Cancel any previous request
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-
+  // Fetch items when consumedMealId changes - reactive approach
+  useEffect(() => {
     if (!consumedMealId || !user) {
       setItems([]);
+      setLoading(false);
       return;
     }
 
-    // Create new AbortController for this request
-    const abortController = new AbortController();
-    abortControllerRef.current = abortController;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
 
+    const fetchData = async () => {
+      try {
+        const { data, error: fetchError } = await supabase
+          .from('meal_food_items')
+          .select('*')
+          .eq('consumed_meal_id', consumedMealId)
+          .order('created_at', { ascending: true });
+
+        if (fetchError) throw fetchError;
+        
+        if (!cancelled) {
+          setItems((data || []) as MealFoodItem[]);
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          setError(err.message);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [consumedMealId, user?.id]);
+
+  // Manual refetch function for use after mutations
+  const refetch = useCallback(async () => {
+    if (!consumedMealId || !user) return;
+    
     setLoading(true);
     try {
       const { data, error: fetchError } = await supabase
         .from('meal_food_items')
         .select('*')
         .eq('consumed_meal_id', consumedMealId)
-        .order('created_at', { ascending: true })
-        .abortSignal(abortController.signal);
+        .order('created_at', { ascending: true });
 
       if (fetchError) throw fetchError;
-      
-      // Only update state if request wasn't cancelled
-      if (!abortController.signal.aborted) {
-        setItems((data || []) as MealFoodItem[]);
-      }
+      setItems((data || []) as MealFoodItem[]);
     } catch (err: any) {
-      // Ignore abort errors
-      if (err.name !== 'AbortError' && !abortController.signal.aborted) {
-        setError(err.message);
-      }
+      setError(err.message);
     } finally {
-      if (!abortController.signal.aborted) {
-        setLoading(false);
-      }
+      setLoading(false);
     }
   }, [consumedMealId, user]);
-
-  useEffect(() => {
-    fetchItems();
-  }, [fetchItems]);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-    };
-  }, []);
 
   const addItem = useCallback(async (
     food: Food,
@@ -197,6 +205,6 @@ export function useMealItems(consumedMealId: string | null) {
     updateItemQuantity,
     removeItem,
     totals,
-    refetch: fetchItems,
+    refetch,
   };
 }
