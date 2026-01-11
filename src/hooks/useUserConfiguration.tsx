@@ -45,6 +45,10 @@ export interface UserConfiguration {
   bmr_source: string | null;
   deficit_percentage: number;
   use_tdee_based_targets: boolean;
+  // Personal data for precise TDEE
+  gender: 'male' | 'female';
+  age: number;
+  height: number;
   // Onboarding
   onboarding_completed: boolean;
 }
@@ -116,6 +120,10 @@ const defaultConfig: Omit<UserConfiguration, 'id' | 'user_id'> = {
   bmr_source: null,
   deficit_percentage: 0.20,
   use_tdee_based_targets: false,
+  // Personal data for precise TDEE
+  gender: 'male',
+  age: 30,
+  height: 175,
   // Onboarding
   onboarding_completed: false,
 };

@@ -8,9 +8,9 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Slider } from '@/components/ui/slider';
-import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download, Zap, Calculator, AlertTriangle } from 'lucide-react';
+import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download, Zap, Calculator, AlertTriangle, User, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ExportDataDialog } from '@/components/ExportDataDialog';
 import { ACTIVITY_LEVELS } from '@/components/TDEECalculator';
 import { toast } from 'sonner';
@@ -26,10 +26,12 @@ const WEEKDAYS = [
 ];
 
 export default function Settings() {
+  const navigate = useNavigate();
   const { config, loading, updateConfig, applyPhasePreset, updateDeficitPercentage } = useUserConfiguration();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [deficitSliderValue, setDeficitSliderValue] = useState(20);
+  const [resettingOnboarding, setResettingOnboarding] = useState(false);
   
   const [weight, setWeight] = useState('');
   const [goal, setGoal] = useState<Phase>('CUT');
@@ -44,6 +46,19 @@ export default function Settings() {
   const [thresholdProteinLow, setThresholdProteinLow] = useState('0.95');
   const [thresholdCaloriesLow, setThresholdCaloriesLow] = useState('0.90');
   const [thresholdCaloriesHigh, setThresholdCaloriesHigh] = useState('1.10');
+
+  const handleRestartOnboarding = async () => {
+    setResettingOnboarding(true);
+    try {
+      await updateConfig({ onboarding_completed: false });
+      toast.success('Redirecionando para configuração inicial...');
+      navigate('/');
+    } catch (error) {
+      toast.error('Erro ao reiniciar configuração');
+    } finally {
+      setResettingOnboarding(false);
+    }
+  };
 
   useEffect(() => {
     if (config) {
@@ -684,6 +699,56 @@ export default function Settings() {
                   </span>
                 </div>
               </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Personal Data */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 font-display text-2xl">
+              <User className="w-5 h-5 text-primary" />
+              Dados Pessoais
+            </CardTitle>
+            <CardDescription>
+              Seus dados usados para cálculo do TDEE
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-4">
+              <div className="p-3 rounded-lg bg-muted/50 text-center">
+                <p className="text-xs text-muted-foreground mb-1">Gênero</p>
+                <p className="font-display text-lg">
+                  {config?.gender === 'male' ? 'Masculino' : config?.gender === 'female' ? 'Feminino' : '-'}
+                </p>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/50 text-center">
+                <p className="text-xs text-muted-foreground mb-1">Idade</p>
+                <p className="font-display text-lg">{config?.age || '-'} anos</p>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/50 text-center">
+                <p className="text-xs text-muted-foreground mb-1">Altura</p>
+                <p className="font-display text-lg">{config?.height || '-'} cm</p>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/50 text-center">
+                <p className="text-xs text-muted-foreground mb-1">Peso</p>
+                <p className="font-display text-lg">{config?.current_weight || '-'} kg</p>
+              </div>
+            </div>
+            
+            <div className="pt-2">
+              <Button
+                variant="outline"
+                onClick={handleRestartOnboarding}
+                disabled={resettingOnboarding}
+                className="w-full sm:w-auto"
+              >
+                <RotateCcw className={cn("w-4 h-4 mr-2", resettingOnboarding && "animate-spin")} />
+                {resettingOnboarding ? 'Redirecionando...' : 'Refazer Configuração Inicial'}
+              </Button>
+              <p className="text-xs text-muted-foreground mt-2">
+                Refaça o wizard de configuração inicial para recalcular seu TDEE com novos dados
+              </p>
             </div>
           </CardContent>
         </Card>

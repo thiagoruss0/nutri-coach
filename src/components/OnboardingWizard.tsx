@@ -8,7 +8,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import { useUserConfiguration, Phase, PHASE_PRESETS } from '@/hooks/useUserConfiguration';
 import { ACTIVITY_LEVELS } from '@/components/TDEECalculator';
-import { Target, Flame, Scale, Activity, Zap, ArrowLeft, ArrowRight, Sparkles } from 'lucide-react';
+import { Target, Flame, Scale, Activity, Zap, ArrowLeft, ArrowRight, Sparkles, User } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface OnboardingWizardProps {
@@ -20,7 +20,10 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
   
-  // Form state
+  // Form state - Personal data
+  const [gender, setGender] = useState<'male' | 'female'>(config?.gender || 'male');
+  const [age, setAge] = useState(config?.age?.toString() || '30');
+  const [height, setHeight] = useState(config?.height?.toString() || '175');
   const [weight, setWeight] = useState(config?.current_weight?.toString() || '70');
   const [goal, setGoal] = useState<Phase>(config?.goal || 'CUT');
   const [activityLevel, setActivityLevel] = useState(config?.activity_level || 'moderate');
@@ -28,14 +31,20 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
 
   const totalSteps = 4;
 
-  // Calculate estimated TDEE using Mifflin-St Jeor (assuming average values for gender/age/height)
+  // Calculate estimated TDEE using complete Mifflin-St Jeor formula
   const estimatedTDEE = useMemo(() => {
     const weightNum = parseFloat(weight) || 70;
-    // Using average values: Male, 30 years, 175cm height
-    const bmr = 10 * weightNum + 6.25 * 175 - 5 * 30 + 5;
+    const heightNum = parseFloat(height) || 175;
+    const ageNum = parseInt(age) || 30;
+    
+    // Mifflin-St Jeor formula
+    const bmr = gender === 'male'
+      ? (10 * weightNum) + (6.25 * heightNum) - (5 * ageNum) + 5
+      : (10 * weightNum) + (6.25 * heightNum) - (5 * ageNum) - 161;
+    
     const multiplier = ACTIVITY_LEVELS.find(l => l.value === activityLevel)?.multiplier || 1.55;
     return bmr * multiplier;
-  }, [weight, activityLevel]);
+  }, [weight, height, age, gender, activityLevel]);
 
   // Calculate target calories based on deficit percentage
   const targetCalories = useMemo(() => {
@@ -74,6 +83,9 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
       
       await updateConfig({
         current_weight: parseFloat(weight) || 70,
+        gender,
+        age: parseInt(age) || 30,
+        height: parseFloat(height) || 175,
         goal,
         protein_per_kg: preset.protein_per_kg,
         carbs_per_kg: preset.carbs_per_kg,
@@ -97,7 +109,8 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
 
   const canProceed = () => {
     switch (step) {
-      case 1: return parseFloat(weight) > 0;
+      case 1: 
+        return parseFloat(weight) > 0 && parseFloat(height) > 0 && parseInt(age) > 0;
       case 2: return true;
       case 3: return true;
       case 4: return true;
@@ -117,28 +130,90 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
         </div>
         
         <CardContent className="p-6 space-y-6">
-          {/* Step 1: Weight */}
+          {/* Step 1: Personal Data */}
           {step === 1 && (
             <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
               <div className="text-center space-y-2">
                 <div className="w-16 h-16 rounded-full gradient-primary mx-auto flex items-center justify-center mb-4">
-                  <Scale className="w-8 h-8 text-white" />
+                  <User className="w-8 h-8 text-white" />
                 </div>
-                <h2 className="font-display text-3xl">Vamos começar!</h2>
-                <p className="text-muted-foreground">Qual é seu peso atual?</p>
+                <h2 className="font-display text-3xl">Vamos te conhecer!</h2>
+                <p className="text-muted-foreground">Esses dados são usados para calcular seu gasto energético</p>
               </div>
               
-              <div className="space-y-4">
-                <div className="flex items-center justify-center gap-4">
-                  <Input
-                    type="number"
-                    step="0.1"
-                    value={weight}
-                    onChange={(e) => setWeight(e.target.value)}
-                    className="text-center text-3xl font-display h-16 max-w-[150px]"
-                    placeholder="70"
-                  />
-                  <span className="text-2xl text-muted-foreground">kg</span>
+              {/* Gender Selection */}
+              <div className="space-y-3">
+                <Label className="text-center block">Gênero</Label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    onClick={() => setGender('male')}
+                    className={cn(
+                      'p-4 rounded-xl border-2 transition-all text-center',
+                      gender === 'male' 
+                        ? 'border-primary bg-primary/10' 
+                        : 'border-muted hover:border-primary/50'
+                    )}
+                  >
+                    <div className="font-display text-lg">Masculino</div>
+                  </button>
+                  <button
+                    onClick={() => setGender('female')}
+                    className={cn(
+                      'p-4 rounded-xl border-2 transition-all text-center',
+                      gender === 'female' 
+                        ? 'border-primary bg-primary/10' 
+                        : 'border-muted hover:border-primary/50'
+                    )}
+                  >
+                    <div className="font-display text-lg">Feminino</div>
+                  </button>
+                </div>
+              </div>
+
+              {/* Age, Height, Weight */}
+              <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="age" className="text-center block text-sm">Idade</Label>
+                  <div className="flex items-center gap-1">
+                    <Input
+                      id="age"
+                      type="number"
+                      value={age}
+                      onChange={(e) => setAge(e.target.value)}
+                      className="text-center text-xl font-display h-12"
+                      placeholder="30"
+                    />
+                    <span className="text-sm text-muted-foreground">anos</span>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="height" className="text-center block text-sm">Altura</Label>
+                  <div className="flex items-center gap-1">
+                    <Input
+                      id="height"
+                      type="number"
+                      value={height}
+                      onChange={(e) => setHeight(e.target.value)}
+                      className="text-center text-xl font-display h-12"
+                      placeholder="175"
+                    />
+                    <span className="text-sm text-muted-foreground">cm</span>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="weight" className="text-center block text-sm">Peso</Label>
+                  <div className="flex items-center gap-1">
+                    <Input
+                      id="weight"
+                      type="number"
+                      step="0.1"
+                      value={weight}
+                      onChange={(e) => setWeight(e.target.value)}
+                      className="text-center text-xl font-display h-12"
+                      placeholder="70"
+                    />
+                    <span className="text-sm text-muted-foreground">kg</span>
+                  </div>
                 </div>
               </div>
             </div>

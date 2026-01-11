@@ -322,6 +322,7 @@ export type Database = {
       user_configurations: {
         Row: {
           activity_level: string | null
+          age: number | null
           bmr_source: string | null
           breakfast_carbs_pct: number
           breakfast_fat_pct: number
@@ -334,8 +335,10 @@ export type Database = {
           dinner_fat_pct: number
           dinner_protein_pct: number
           fat_per_kg: number
+          gender: string | null
           goal: string
           goal_deadline: string | null
+          height: number | null
           id: string
           lunch_carbs_pct: number
           lunch_fat_pct: number
@@ -366,6 +369,7 @@ export type Database = {
         }
         Insert: {
           activity_level?: string | null
+          age?: number | null
           bmr_source?: string | null
           breakfast_carbs_pct?: number
           breakfast_fat_pct?: number
@@ -378,8 +382,10 @@ export type Database = {
           dinner_fat_pct?: number
           dinner_protein_pct?: number
           fat_per_kg?: number
+          gender?: string | null
           goal?: string
           goal_deadline?: string | null
+          height?: number | null
           id?: string
           lunch_carbs_pct?: number
           lunch_fat_pct?: number
@@ -410,6 +416,7 @@ export type Database = {
         }
         Update: {
           activity_level?: string | null
+          age?: number | null
           bmr_source?: string | null
           breakfast_carbs_pct?: number
           breakfast_fat_pct?: number
@@ -422,8 +429,10 @@ export type Database = {
           dinner_fat_pct?: number
           dinner_protein_pct?: number
           fat_per_kg?: number
+          gender?: string | null
           goal?: string
           goal_deadline?: string | null
+          height?: number | null
           id?: string
           lunch_carbs_pct?: number
           lunch_fat_pct?: number
