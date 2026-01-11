@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -68,13 +68,16 @@ export function MealCard({ mealType, consumed, planned, onSave }: MealCardProps)
     }
   }, [totals, hasItems, consumed?.id]);
 
-  // Refetch items when consumed meal changes
+  // Refetch items when consumed meal changes - use ref to avoid infinite loop
+  const prevConsumedIdRef = useRef<string | null>(null);
+  
   useEffect(() => {
-    if (consumed?.id) {
-      console.log('[MealCard] Refetching items for consumed meal:', consumed.id);
+    if (consumed?.id && consumed.id !== prevConsumedIdRef.current) {
+      prevConsumedIdRef.current = consumed.id;
       refetch();
     }
-  }, [consumed?.id, refetch]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [consumed?.id]);
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();

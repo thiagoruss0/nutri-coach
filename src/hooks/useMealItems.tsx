@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { Food } from './useFoods';
@@ -29,37 +29,62 @@ export function useMealItems(consumedMealId: string | null) {
   const [items, setItems] = useState<MealFoodItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const fetchItems = useCallback(async () => {
+    // Cancel any previous request
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+
     if (!consumedMealId || !user) {
-      console.log('[useMealItems] Skipping fetch - no meal id or user:', { consumedMealId, userId: user?.id });
       setItems([]);
       return;
     }
 
-    console.log('[useMealItems] Fetching items for meal:', consumedMealId);
+    // Create new AbortController for this request
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
+
     setLoading(true);
     try {
       const { data, error: fetchError } = await supabase
         .from('meal_food_items')
         .select('*')
         .eq('consumed_meal_id', consumedMealId)
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: true })
+        .abortSignal(abortController.signal);
 
       if (fetchError) throw fetchError;
-      console.log('[useMealItems] Fetched items:', data?.length || 0);
-      setItems((data || []) as MealFoodItem[]);
+      
+      // Only update state if request wasn't cancelled
+      if (!abortController.signal.aborted) {
+        setItems((data || []) as MealFoodItem[]);
+      }
     } catch (err: any) {
-      console.error('[useMealItems] Error fetching:', err.message);
-      setError(err.message);
+      // Ignore abort errors
+      if (err.name !== 'AbortError' && !abortController.signal.aborted) {
+        setError(err.message);
+      }
     } finally {
-      setLoading(false);
+      if (!abortController.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, [consumedMealId, user]);
 
   useEffect(() => {
     fetchItems();
   }, [fetchItems]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, []);
 
   const addItem = useCallback(async (
     food: Food,
