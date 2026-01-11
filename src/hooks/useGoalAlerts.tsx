@@ -3,7 +3,7 @@ import { useUserConfiguration } from './useUserConfiguration';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
 
-export type GoalAlertType = 'weight_close' | 'weight_reached' | 'body_fat_close' | 'body_fat_reached';
+export type GoalAlertType = 'weight_close' | 'weight_reached' | 'body_fat_close' | 'body_fat_reached' | 'deadline_warning';
 
 export interface GoalAlert {
   id: string;
@@ -12,7 +12,7 @@ export interface GoalAlert {
   message: string;
   progress: number;
   remaining: number;
-  icon: '🎯' | '🏆' | '🔥' | '💪';
+  icon: '🎯' | '🏆' | '🔥' | '💪' | '⏰';
 }
 
 export function useGoalAlerts() {
@@ -134,6 +134,45 @@ export function useGoalAlerts() {
             icon: '🔥',
           });
         }
+      }
+    }
+
+    // Deadline alerts
+    const goalDeadline = config.goal_deadline;
+    if (goalDeadline && targetWeight && currentWeight) {
+      const deadline = new Date(goalDeadline);
+      const today = new Date();
+      const daysUntilDeadline = Math.ceil(
+        (deadline.getTime() - today.getTime()) / (24 * 60 * 60 * 1000)
+      );
+      
+      const weightDiff = Math.abs(currentWeight - targetWeight);
+      
+      // Warning when deadline is close but goal not reached
+      if (daysUntilDeadline > 0 && daysUntilDeadline <= 14 && weightDiff > 0.5) {
+        const weeksLeft = Math.ceil(daysUntilDeadline / 7);
+        alertList.push({
+          id: 'deadline_approaching',
+          type: 'deadline_warning',
+          title: '⏰ Prazo se aproximando!',
+          message: `Faltam ${daysUntilDeadline} dias e ${weightDiff.toFixed(1)} kg para a meta`,
+          progress: Math.min(100, (14 - daysUntilDeadline) / 14 * 100),
+          remaining: daysUntilDeadline,
+          icon: '⏰',
+        });
+      }
+      
+      // Alert when deadline has passed but goal not reached
+      if (daysUntilDeadline <= 0 && weightDiff > 0.5) {
+        alertList.push({
+          id: 'deadline_passed',
+          type: 'deadline_warning',
+          title: '⏰ Prazo expirado',
+          message: `O prazo passou e faltam ${weightDiff.toFixed(1)} kg para a meta. Considere definir um novo prazo.`,
+          progress: 100,
+          remaining: 0,
+          icon: '⏰',
+        });
       }
     }
 

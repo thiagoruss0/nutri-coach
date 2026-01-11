@@ -2,13 +2,14 @@ import { useGoalAlerts } from '@/hooks/useGoalAlerts';
 import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
-import { Target, Trophy, TrendingDown, Flame } from 'lucide-react';
+import { Target, Trophy, TrendingDown, Flame, Clock } from 'lucide-react';
 
 const ICON_MAP = {
   '🎯': Target,
   '🏆': Trophy,
   '💪': TrendingDown,
   '🔥': Flame,
+  '⏰': Clock,
 };
 
 export function GoalAlertsCard() {
@@ -21,7 +22,7 @@ export function GoalAlertsCard() {
       {alerts.map((alert) => {
         const IconComponent = ICON_MAP[alert.icon] || Target;
         const isReached = alert.type === 'weight_reached' || alert.type === 'body_fat_reached';
-        
+        const isDeadlineWarning = alert.type === 'deadline_warning';
         return (
           <Card 
             key={alert.id} 
@@ -29,6 +30,8 @@ export function GoalAlertsCard() {
               "overflow-hidden border-2",
               isReached 
                 ? "border-success/50 bg-success/5" 
+                : isDeadlineWarning
+                ? "border-warning/50 bg-warning/5"
                 : "border-primary/30 bg-primary/5"
             )}
           >
@@ -36,11 +39,11 @@ export function GoalAlertsCard() {
               <div className="flex items-start gap-3">
                 <div className={cn(
                   "p-2 rounded-full",
-                  isReached ? "bg-success/20" : "bg-primary/20"
+                  isReached ? "bg-success/20" : isDeadlineWarning ? "bg-warning/20" : "bg-primary/20"
                 )}>
                   <IconComponent className={cn(
                     "w-5 h-5",
-                    isReached ? "text-success" : "text-primary"
+                    isReached ? "text-success" : isDeadlineWarning ? "text-warning" : "text-primary"
                   )} />
                 </div>
                 
@@ -48,7 +51,7 @@ export function GoalAlertsCard() {
                   <p className="font-medium">{alert.title}</p>
                   <p className="text-sm text-muted-foreground">{alert.message}</p>
                   
-                  {!isReached && (
+                  {!isReached && !isDeadlineWarning && (
                     <div className="space-y-1">
                       <div className="flex justify-between text-xs text-muted-foreground">
                         <span>Progresso</span>
