@@ -8,7 +8,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import { useUserConfiguration, Phase, PHASE_PRESETS } from '@/hooks/useUserConfiguration';
 import { ACTIVITY_LEVELS } from '@/components/TDEECalculator';
-import { Target, Flame, Scale, Activity, Zap, ArrowLeft, ArrowRight, Sparkles, User, AlertCircle } from 'lucide-react';
+import { Target, Flame, Scale, Activity, Zap, ArrowLeft, ArrowRight, Sparkles, User, AlertCircle, TrendingDown, TrendingUp, Calendar } from 'lucide-react';
 import { toast } from 'sonner';
 
 // Validation constants
@@ -16,12 +16,14 @@ const VALIDATION_RANGES = {
   age: { min: 13, max: 100 },
   height: { min: 100, max: 250 },
   weight: { min: 30, max: 300 },
+  targetWeight: { min: 30, max: 300 },
 } as const;
 
 interface ValidationErrors {
   age?: string;
   height?: string;
   weight?: string;
+  targetWeight?: string;
 }
 
 interface OnboardingWizardProps {
@@ -41,9 +43,10 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
   const [goal, setGoal] = useState<Phase>(config?.goal || 'CUT');
   const [activityLevel, setActivityLevel] = useState(config?.activity_level || 'moderate');
   const [deficitPercentage, setDeficitPercentage] = useState(20); // Default 20% deficit
+  const [targetWeight, setTargetWeight] = useState(config?.target_weight?.toString() || '');
   const [errors, setErrors] = useState<ValidationErrors>({});
 
-  const totalSteps = 4;
+  const totalSteps = 5;
 
   // Validation function
   const validatePersonalData = (): boolean => {
@@ -119,6 +122,45 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
     return (dailyDeficit * 7) / 7700; // 7700 kcal ≈ 1kg
   }, [estimatedTDEE, targetCalories]);
 
+  // Calculate estimated weeks to reach goal
+  const estimatedWeeksToGoal = useMemo(() => {
+    const currentWeightNum = parseFloat(weight);
+    const targetWeightNum = parseFloat(targetWeight);
+    
+    if (!targetWeight || isNaN(targetWeightNum) || weeklyWeightChange === 0) {
+      return null;
+    }
+    
+    const weightDiff = Math.abs(currentWeightNum - targetWeightNum);
+    const weeklyChange = Math.abs(weeklyWeightChange);
+    
+    return Math.ceil(weightDiff / weeklyChange);
+  }, [weight, targetWeight, weeklyWeightChange]);
+
+  // Validate target weight
+  const validateTargetWeight = (): boolean => {
+    const newErrors: ValidationErrors = {};
+    const currentWeightNum = parseFloat(weight);
+    const targetWeightNum = parseFloat(targetWeight);
+
+    if (targetWeight && !isNaN(targetWeightNum)) {
+      if (targetWeightNum < VALIDATION_RANGES.targetWeight.min) {
+        newErrors.targetWeight = `Meta mínima: ${VALIDATION_RANGES.targetWeight.min} kg`;
+      } else if (targetWeightNum > VALIDATION_RANGES.targetWeight.max) {
+        newErrors.targetWeight = `Meta máxima: ${VALIDATION_RANGES.targetWeight.max} kg`;
+      } else if (targetWeightNum === currentWeightNum) {
+        newErrors.targetWeight = 'Meta deve ser diferente do peso atual';
+      } else if (goal === 'CUT' && targetWeightNum > currentWeightNum) {
+        newErrors.targetWeight = 'Para CUT, a meta deve ser menor que o peso atual';
+      } else if (goal === 'GANHO' && targetWeightNum < currentWeightNum) {
+        newErrors.targetWeight = 'Para GANHO, a meta deve ser maior que o peso atual';
+      }
+    }
+
+    setErrors(prev => ({ ...prev, ...newErrors }));
+    return !newErrors.targetWeight;
+  };
+
   // Get suggested deficit based on goal
   const getSuggestedDeficit = (selectedGoal: Phase) => {
     switch (selectedGoal) {
@@ -134,7 +176,11 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
     setDeficitPercentage(getSuggestedDeficit(newGoal));
   };
 
-  const handleComplete = async () => {
+  const handleComplete = async (skipTargetWeight = false) => {
+    if (!skipTargetWeight && targetWeight && !validateTargetWeight()) {
+      return;
+    }
+    
     setSaving(true);
     try {
       const preset = PHASE_PRESETS[goal];
@@ -155,6 +201,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
         use_tdee_based_targets: true,
         bmr_source: 'Mifflin-St Jeor',
         onboarding_completed: true,
+        target_weight: targetWeight ? parseFloat(targetWeight) : null,
       });
       
       toast.success('Configuração inicial concluída!');
@@ -181,6 +228,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
       case 2: return true;
       case 3: return true;
       case 4: return true;
+      case 5: return true; // Optional step
       default: return false;
     }
   };
@@ -499,6 +547,132 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
             </div>
           )}
 
+          {/* Step 5: Target Weight */}
+          {step === 5 && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+              <div className="text-center space-y-2">
+                <div className="w-16 h-16 rounded-full gradient-primary mx-auto flex items-center justify-center mb-4">
+                  <Target className="w-8 h-8 text-white" />
+                </div>
+                <h2 className="font-display text-3xl">Meta de Peso</h2>
+                <p className="text-muted-foreground">
+                  {goal === 'MANTER' 
+                    ? 'Defina um peso alvo (opcional)' 
+                    : goal === 'CUT' 
+                      ? 'Quanto você quer pesar?' 
+                      : 'Qual seu peso objetivo?'
+                  }
+                </p>
+              </div>
+
+              {/* Current weight display */}
+              <div className="p-4 rounded-lg bg-muted/50 text-center">
+                <p className="text-sm text-muted-foreground">Peso Atual</p>
+                <p className="font-display text-2xl">{weight} kg</p>
+              </div>
+
+              {/* Target weight input */}
+              <div className="space-y-2">
+                <Label htmlFor="targetWeight" className="text-center block">Meta de Peso</Label>
+                <div className="flex items-center gap-2 max-w-xs mx-auto">
+                  <Input
+                    id="targetWeight"
+                    type="number"
+                    step="0.1"
+                    value={targetWeight}
+                    onChange={(e) => {
+                      setTargetWeight(e.target.value);
+                      setErrors(prev => ({ ...prev, targetWeight: undefined }));
+                    }}
+                    className={cn(
+                      "text-center text-xl font-display h-14",
+                      errors.targetWeight && "border-destructive focus-visible:ring-destructive"
+                    )}
+                    placeholder={goal === 'CUT' ? String(parseFloat(weight) - 5) : goal === 'GANHO' ? String(parseFloat(weight) + 5) : weight}
+                  />
+                  <span className="text-lg text-muted-foreground">kg</span>
+                </div>
+                {errors.targetWeight && (
+                  <div className="flex items-center justify-center gap-1 text-destructive text-sm">
+                    <AlertCircle className="w-4 h-4" />
+                    <span>{errors.targetWeight}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Estimation card */}
+              {targetWeight && parseFloat(targetWeight) !== parseFloat(weight) && !errors.targetWeight && goal !== 'MANTER' && (
+                <div className="p-4 rounded-lg bg-muted space-y-3">
+                  <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                    <Calendar className="w-4 h-4" />
+                    <span>Estimativa</span>
+                  </div>
+                  
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground flex items-center gap-2">
+                      {goal === 'CUT' ? (
+                        <TrendingDown className="w-4 h-4 text-orange-500" />
+                      ) : (
+                        <TrendingUp className="w-4 h-4 text-green-500" />
+                      )}
+                      Diferença
+                    </span>
+                    <span className={cn(
+                      "font-medium",
+                      goal === 'CUT' ? 'text-orange-500' : 'text-green-500'
+                    )}>
+                      {goal === 'CUT' ? '-' : '+'}{Math.abs(parseFloat(weight) - parseFloat(targetWeight)).toFixed(1)} kg
+                    </span>
+                  </div>
+                  
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground">Ritmo</span>
+                    <span className={cn(
+                      "font-medium",
+                      goal === 'CUT' ? 'text-orange-500' : 'text-green-500'
+                    )}>
+                      {goal === 'CUT' ? '-' : '+'}{Math.abs(weeklyWeightChange).toFixed(2)} kg/semana
+                    </span>
+                  </div>
+                  
+                  {estimatedWeeksToGoal && (
+                    <div className="border-t border-border pt-3 flex justify-between items-center">
+                      <span className="font-medium">Tempo estimado</span>
+                      <div className="text-right">
+                        <span className="font-display text-xl text-primary">
+                          ~{estimatedWeeksToGoal} semanas
+                        </span>
+                        {estimatedWeeksToGoal >= 4 && (
+                          <p className="text-xs text-muted-foreground">
+                            (~{(estimatedWeeksToGoal / 4).toFixed(1)} meses)
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Info message */}
+              <div className="text-center text-sm text-muted-foreground">
+                ℹ️ Você pode ajustar isso depois nas Configurações
+              </div>
+
+              {/* Skip button */}
+              <div className="text-center">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleComplete(true)}
+                  disabled={saving}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  Pular por enquanto
+                </Button>
+              </div>
+            </div>
+          )}
+
           {/* Navigation */}
           <div className="flex justify-between pt-4">
             <Button
@@ -521,7 +695,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
               </Button>
             ) : (
               <Button
-                onClick={handleComplete}
+                onClick={() => handleComplete(false)}
                 disabled={saving}
                 className="gradient-primary text-white"
               >
