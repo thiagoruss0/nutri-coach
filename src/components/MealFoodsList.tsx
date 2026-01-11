@@ -1,10 +1,13 @@
-import { X, ChevronDown, ChevronUp } from 'lucide-react';
+import { X, ChevronDown, ChevronUp, Pencil, Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { MealFoodItem, MealItemTotals } from '@/hooks/useMealItems';
 import { calcPercentVD } from '@/hooks/useFoods';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 interface MealFoodsListProps {
   items: MealFoodItem[];
@@ -16,6 +19,7 @@ interface MealFoodsListProps {
     calories: number;
   };
   onRemoveItem: (itemId: string) => void;
+  onUpdateGrams?: (itemId: string, newGrams: number) => Promise<boolean>;
   compact?: boolean;
 }
 
@@ -24,9 +28,14 @@ export function MealFoodsList({
   totals,
   plannedMacros,
   onRemoveItem,
+  onUpdateGrams,
   compact = false,
 }: MealFoodsListProps) {
   const [expanded, setExpanded] = useState(!compact);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editGrams, setEditGrams] = useState<number>(0);
+  const [saving, setSaving] = useState(false);
+  const { toast } = useToast();
 
   if (items.length === 0) {
     return (
@@ -42,6 +51,49 @@ export function MealFoodsList({
     if (ratio >= 0.95 && ratio <= 1.05) return 'ok';
     if (ratio >= 0.85 && ratio <= 1.15) return 'warning';
     return 'off';
+  };
+
+  const handleStartEdit = (item: MealFoodItem) => {
+    setEditingItemId(item.id);
+    setEditGrams(Math.round(item.serving_size));
+  };
+
+  const handleCancelEdit = () => {
+    setEditingItemId(null);
+    setEditGrams(0);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingItemId || !onUpdateGrams || editGrams <= 0) return;
+    
+    setSaving(true);
+    const success = await onUpdateGrams(editingItemId, editGrams);
+    setSaving(false);
+    
+    if (success) {
+      toast({
+        title: "Quantidade atualizada!",
+        description: `Alterado para ${editGrams}g`,
+      });
+      setEditingItemId(null);
+    } else {
+      toast({
+        title: "Erro ao atualizar",
+        description: "Tente novamente",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const getPreviewMacros = (item: MealFoodItem) => {
+    if (item.serving_size === 0) return null;
+    const ratio = editGrams / item.serving_size;
+    return {
+      calories: Math.round(item.calories * ratio),
+      protein: Math.round(item.protein_grams * ratio * 10) / 10,
+      carbs: Math.round(item.carbs_grams * ratio * 10) / 10,
+      fat: Math.round(item.fat_grams * ratio * 10) / 10,
+    };
   };
 
   return (
@@ -66,35 +118,120 @@ export function MealFoodsList({
       {/* Items List */}
       {expanded && (
         <div className="space-y-1">
-          {items.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center justify-between p-2 rounded-md bg-muted/50 hover:bg-muted transition-colors group"
-            >
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{item.food_name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {Math.round(item.serving_size)}g
-                  <span className="mx-1">•</span>
-                  {item.calories}kcal
-                  <span className="mx-1">•</span>
-                  {item.protein_grams}P
-                  <span className="mx-1">•</span>
-                  {item.carbs_grams}C
-                  <span className="mx-1">•</span>
-                  {item.fat_grams}G
-                </p>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                onClick={() => onRemoveItem(item.id)}
+          {items.map((item) => {
+            const isEditing = editingItemId === item.id;
+            const preview = isEditing ? getPreviewMacros(item) : null;
+            
+            return (
+              <div
+                key={item.id}
+                className="flex items-center justify-between p-2 rounded-md bg-muted/50 hover:bg-muted transition-colors group"
               >
-                <X className="h-3 w-3" />
-              </Button>
-            </div>
-          ))}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{item.food_name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {Math.round(item.serving_size)}g
+                    <span className="mx-1">•</span>
+                    {item.calories}kcal
+                    <span className="mx-1">•</span>
+                    {item.protein_grams}P
+                    <span className="mx-1">•</span>
+                    {item.carbs_grams}C
+                    <span className="mx-1">•</span>
+                    {item.fat_grams}G
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  {onUpdateGrams && (
+                    <Popover open={isEditing} onOpenChange={(open) => !open && handleCancelEdit()}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                          onClick={() => handleStartEdit(item)}
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-64 p-3" align="end">
+                        <div className="space-y-3">
+                          <p className="text-sm font-medium">Editar quantidade</p>
+                          
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => setEditGrams(Math.max(1, editGrams - 10))}
+                              disabled={editGrams <= 10}
+                            >
+                              <Minus className="h-3 w-3" />
+                            </Button>
+                            <div className="flex-1 flex items-center gap-1">
+                              <Input
+                                type="number"
+                                value={editGrams}
+                                onChange={(e) => setEditGrams(Math.max(1, parseInt(e.target.value) || 1))}
+                                className="h-8 text-center"
+                                min={1}
+                              />
+                              <span className="text-sm text-muted-foreground">g</span>
+                            </div>
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => setEditGrams(editGrams + 10)}
+                            >
+                              <Plus className="h-3 w-3" />
+                            </Button>
+                          </div>
+
+                          {preview && (
+                            <div className="p-2 rounded-md bg-muted text-xs space-y-1">
+                              <p className="font-medium">Preview:</p>
+                              <p className="text-muted-foreground">
+                                {preview.calories} kcal • {preview.protein}P • {preview.carbs}C • {preview.fat}G
+                              </p>
+                            </div>
+                          )}
+
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="flex-1"
+                              onClick={handleCancelEdit}
+                              disabled={saving}
+                            >
+                              Cancelar
+                            </Button>
+                            <Button
+                              size="sm"
+                              className="flex-1"
+                              onClick={handleSaveEdit}
+                              disabled={saving || editGrams <= 0}
+                            >
+                              {saving ? 'Salvando...' : 'Salvar'}
+                            </Button>
+                          </div>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                    onClick={() => onRemoveItem(item.id)}
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 

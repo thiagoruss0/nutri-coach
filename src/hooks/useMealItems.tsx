@@ -187,6 +187,46 @@ export function useMealItems(consumedMealId: string | null) {
     }
   }, []);
 
+  const updateItemGrams = useCallback(async (
+    itemId: string,
+    newGrams: number
+  ): Promise<boolean> => {
+    const currentItem = items.find(item => item.id === itemId);
+    if (!currentItem || currentItem.serving_size === 0) return false;
+
+    const ratio = newGrams / currentItem.serving_size;
+
+    const calculatedMacros = {
+      protein_grams: Math.round(currentItem.protein_grams * ratio * 10) / 10,
+      carbs_grams: Math.round(currentItem.carbs_grams * ratio * 10) / 10,
+      fat_grams: Math.round(currentItem.fat_grams * ratio * 10) / 10,
+      calories: Math.round(currentItem.calories * ratio),
+    };
+
+    try {
+      const { error } = await supabase
+        .from('meal_food_items')
+        .update({
+          serving_size: newGrams,
+          quantity: currentItem.quantity * ratio,
+          ...calculatedMacros,
+        })
+        .eq('id', itemId);
+
+      if (error) throw error;
+
+      setItems(prev => prev.map(item => 
+        item.id === itemId 
+          ? { ...item, serving_size: newGrams, quantity: currentItem.quantity * ratio, ...calculatedMacros }
+          : item
+      ));
+      return true;
+    } catch (err: any) {
+      setError(err.message);
+      return false;
+    }
+  }, [items]);
+
   const totals: MealItemTotals = items.reduce(
     (acc, item) => ({
       protein: acc.protein + Number(item.protein_grams),
@@ -203,6 +243,7 @@ export function useMealItems(consumedMealId: string | null) {
     error,
     addItem,
     updateItemQuantity,
+    updateItemGrams,
     removeItem,
     totals,
     refetch,
