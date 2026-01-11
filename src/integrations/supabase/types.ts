@@ -321,12 +321,15 @@ export type Database = {
       }
       user_configurations: {
         Row: {
+          activity_level: string | null
+          bmr_source: string | null
           breakfast_carbs_pct: number
           breakfast_fat_pct: number
           breakfast_protein_pct: number
           carbs_per_kg: number
           created_at: string
           current_weight: number
+          deficit_percentage: number | null
           dinner_carbs_pct: number
           dinner_fat_pct: number
           dinner_protein_pct: number
@@ -350,21 +353,26 @@ export type Database = {
           supper_protein_pct: number | null
           target_body_fat: number | null
           target_weight: number | null
+          tdee: number | null
           threshold_calories_high: number | null
           threshold_calories_low: number | null
           threshold_carbs_low: number | null
           threshold_protein_low: number | null
           training_days: number[] | null
           updated_at: string
+          use_tdee_based_targets: boolean | null
           user_id: string
         }
         Insert: {
+          activity_level?: string | null
+          bmr_source?: string | null
           breakfast_carbs_pct?: number
           breakfast_fat_pct?: number
           breakfast_protein_pct?: number
           carbs_per_kg?: number
           created_at?: string
           current_weight?: number
+          deficit_percentage?: number | null
           dinner_carbs_pct?: number
           dinner_fat_pct?: number
           dinner_protein_pct?: number
@@ -388,21 +396,26 @@ export type Database = {
           supper_protein_pct?: number | null
           target_body_fat?: number | null
           target_weight?: number | null
+          tdee?: number | null
           threshold_calories_high?: number | null
           threshold_calories_low?: number | null
           threshold_carbs_low?: number | null
           threshold_protein_low?: number | null
           training_days?: number[] | null
           updated_at?: string
+          use_tdee_based_targets?: boolean | null
           user_id: string
         }
         Update: {
+          activity_level?: string | null
+          bmr_source?: string | null
           breakfast_carbs_pct?: number
           breakfast_fat_pct?: number
           breakfast_protein_pct?: number
           carbs_per_kg?: number
           created_at?: string
           current_weight?: number
+          deficit_percentage?: number | null
           dinner_carbs_pct?: number
           dinner_fat_pct?: number
           dinner_protein_pct?: number
@@ -426,12 +439,14 @@ export type Database = {
           supper_protein_pct?: number | null
           target_body_fat?: number | null
           target_weight?: number | null
+          tdee?: number | null
           threshold_calories_high?: number | null
           threshold_calories_low?: number | null
           threshold_carbs_low?: number | null
           threshold_protein_low?: number | null
           training_days?: number[] | null
           updated_at?: string
+          use_tdee_based_targets?: boolean | null
           user_id?: string
         }
         Relationships: []

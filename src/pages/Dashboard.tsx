@@ -8,13 +8,16 @@ import { ComparisonSection } from '@/components/ComparisonSection';
 import { AlertsPanel } from '@/components/AlertsPanel';
 import { WeeklySuggestionsPanel } from '@/components/WeeklySuggestionsPanel';
 import { PerformanceInput } from '@/components/PerformanceInput';
+import { DeficitIndicator } from '@/components/DeficitIndicator';
 import { useAlerts } from '@/hooks/useAlerts';
 import { useConsumedMeals } from '@/hooks/useConsumedMeals';
+import { useUserConfiguration } from '@/hooks/useUserConfiguration';
 
 export default function Dashboard() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const dateString = format(selectedDate, 'yyyy-MM-dd');
   const { alerts, isTrainingDay } = useAlerts(dateString);
+  const { config, dailyTargets } = useUserConfiguration();
   
   // Centralized consumed meals state - single source of truth
   const consumedMealsData = useConsumedMeals(dateString);
@@ -36,6 +39,16 @@ export default function Dashboard() {
         <PerformanceInput date={dateString} isTrainingDay={isTrainingDay} />
 
         <DailyOverview date={dateString} consumedMealsData={consumedMealsData} />
+
+        {/* Deficit Indicator - Only shown if TDEE-based targets are enabled */}
+        {config?.use_tdee_based_targets && config.tdee && dailyTargets && (
+          <DeficitIndicator 
+            tdee={config.tdee}
+            targetCalories={dailyTargets.calories}
+            consumedCalories={consumedMealsData.totalConsumed.calories}
+            phase={config.goal}
+          />
+        )}
         
         <MealsSection date={dateString} consumedMealsData={consumedMealsData} />
         
