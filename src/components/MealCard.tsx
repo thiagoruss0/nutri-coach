@@ -40,7 +40,7 @@ export function MealCard({ mealType, consumed, planned, onSave }: MealCardProps)
   const { label, icon: Icon } = mealLabels[mealType];
   
   // Use meal items hook - it will automatically refetch when consumed?.id changes
-  const { items, totals, addItem, removeItem, refetch } = useMealItems(consumed?.id || null);
+  const { items, totals, addItem, removeItem, updateItemGrams, refetch } = useMealItems(consumed?.id || null);
   
   // Determine if we have data from items or manual entry
   const hasItems = items.length > 0;
@@ -228,6 +228,7 @@ export function MealCard({ mealType, consumed, planned, onSave }: MealCardProps)
               calories: plannedCalories,
             }}
             onRemoveItem={handleRemoveItem}
+            onUpdateGrams={updateItemGrams}
             compact
           />
         ) : hasManualData ? (
