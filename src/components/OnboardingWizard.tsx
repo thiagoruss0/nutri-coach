@@ -1,0 +1,371 @@
+import { useState, useMemo } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { cn } from '@/lib/utils';
+import { useUserConfiguration, Phase, PHASE_PRESETS } from '@/hooks/useUserConfiguration';
+import { ACTIVITY_LEVELS } from '@/components/TDEECalculator';
+import { Target, Flame, Scale, Activity, Zap, ArrowLeft, ArrowRight, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
+
+interface OnboardingWizardProps {
+  onComplete: () => void;
+}
+
+export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
+  const { config, updateConfig } = useUserConfiguration();
+  const [step, setStep] = useState(1);
+  const [saving, setSaving] = useState(false);
+  
+  // Form state
+  const [weight, setWeight] = useState(config?.current_weight?.toString() || '70');
+  const [goal, setGoal] = useState<Phase>(config?.goal || 'CUT');
+  const [activityLevel, setActivityLevel] = useState(config?.activity_level || 'moderate');
+  const [deficitPercentage, setDeficitPercentage] = useState(20); // Default 20% deficit
+
+  const totalSteps = 4;
+
+  // Calculate estimated TDEE using Mifflin-St Jeor (assuming average values for gender/age/height)
+  const estimatedTDEE = useMemo(() => {
+    const weightNum = parseFloat(weight) || 70;
+    // Using average values: Male, 30 years, 175cm height
+    const bmr = 10 * weightNum + 6.25 * 175 - 5 * 30 + 5;
+    const multiplier = ACTIVITY_LEVELS.find(l => l.value === activityLevel)?.multiplier || 1.55;
+    return bmr * multiplier;
+  }, [weight, activityLevel]);
+
+  // Calculate target calories based on deficit percentage
+  const targetCalories = useMemo(() => {
+    if (goal === 'GANHO') {
+      return estimatedTDEE * (1 + deficitPercentage / 100);
+    }
+    return estimatedTDEE * (1 - deficitPercentage / 100);
+  }, [estimatedTDEE, deficitPercentage, goal]);
+
+  // Calculate estimated weekly weight change
+  const weeklyWeightChange = useMemo(() => {
+    const dailyDeficit = estimatedTDEE - targetCalories;
+    return (dailyDeficit * 7) / 7700; // 7700 kcal ≈ 1kg
+  }, [estimatedTDEE, targetCalories]);
+
+  // Get suggested deficit based on goal
+  const getSuggestedDeficit = (selectedGoal: Phase) => {
+    switch (selectedGoal) {
+      case 'CUT': return 20;
+      case 'MANTER': return 0;
+      case 'GANHO': return 10;
+      default: return 20;
+    }
+  };
+
+  const handleGoalChange = (newGoal: Phase) => {
+    setGoal(newGoal);
+    setDeficitPercentage(getSuggestedDeficit(newGoal));
+  };
+
+  const handleComplete = async () => {
+    setSaving(true);
+    try {
+      const preset = PHASE_PRESETS[goal];
+      const actualDeficit = goal === 'GANHO' ? -deficitPercentage / 100 : deficitPercentage / 100;
+      
+      await updateConfig({
+        current_weight: parseFloat(weight) || 70,
+        goal,
+        protein_per_kg: preset.protein_per_kg,
+        carbs_per_kg: preset.carbs_per_kg,
+        fat_per_kg: preset.fat_per_kg,
+        activity_level: activityLevel,
+        tdee: estimatedTDEE,
+        deficit_percentage: actualDeficit,
+        use_tdee_based_targets: true,
+        bmr_source: 'Mifflin-St Jeor',
+        onboarding_completed: true,
+      });
+      
+      toast.success('Configuração inicial concluída!');
+      onComplete();
+    } catch (error) {
+      toast.error('Erro ao salvar configuração');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const canProceed = () => {
+    switch (step) {
+      case 1: return parseFloat(weight) > 0;
+      case 2: return true;
+      case 3: return true;
+      case 4: return true;
+      default: return false;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <Card className="w-full max-w-lg overflow-hidden">
+        {/* Progress bar */}
+        <div className="h-2 bg-muted">
+          <div 
+            className="h-full bg-primary transition-all duration-300"
+            style={{ width: `${(step / totalSteps) * 100}%` }}
+          />
+        </div>
+        
+        <CardContent className="p-6 space-y-6">
+          {/* Step 1: Weight */}
+          {step === 1 && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+              <div className="text-center space-y-2">
+                <div className="w-16 h-16 rounded-full gradient-primary mx-auto flex items-center justify-center mb-4">
+                  <Scale className="w-8 h-8 text-white" />
+                </div>
+                <h2 className="font-display text-3xl">Vamos começar!</h2>
+                <p className="text-muted-foreground">Qual é seu peso atual?</p>
+              </div>
+              
+              <div className="space-y-4">
+                <div className="flex items-center justify-center gap-4">
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={weight}
+                    onChange={(e) => setWeight(e.target.value)}
+                    className="text-center text-3xl font-display h-16 max-w-[150px]"
+                    placeholder="70"
+                  />
+                  <span className="text-2xl text-muted-foreground">kg</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Step 2: Goal */}
+          {step === 2 && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+              <div className="text-center space-y-2">
+                <div className="w-16 h-16 rounded-full gradient-primary mx-auto flex items-center justify-center mb-4">
+                  <Target className="w-8 h-8 text-white" />
+                </div>
+                <h2 className="font-display text-3xl">Qual seu objetivo?</h2>
+                <p className="text-muted-foreground">Escolha o foco da sua dieta</p>
+              </div>
+              
+              <div className="grid grid-cols-3 gap-3">
+                <button
+                  onClick={() => handleGoalChange('CUT')}
+                  className={cn(
+                    'p-4 rounded-xl border-2 transition-all text-center',
+                    goal === 'CUT' 
+                      ? 'border-primary bg-primary/10 scale-105' 
+                      : 'border-muted hover:border-primary/50'
+                  )}
+                >
+                  <Flame className="w-8 h-8 mx-auto mb-2 text-orange-500" />
+                  <div className="font-display text-lg">CUT</div>
+                  <p className="text-xs text-muted-foreground">Perder gordura</p>
+                </button>
+                
+                <button
+                  onClick={() => handleGoalChange('MANTER')}
+                  className={cn(
+                    'p-4 rounded-xl border-2 transition-all text-center',
+                    goal === 'MANTER' 
+                      ? 'border-secondary bg-secondary/10 scale-105' 
+                      : 'border-muted hover:border-secondary/50'
+                  )}
+                >
+                  <Scale className="w-8 h-8 mx-auto mb-2 text-blue-500" />
+                  <div className="font-display text-lg">MANTER</div>
+                  <p className="text-xs text-muted-foreground">Manter peso</p>
+                </button>
+                
+                <button
+                  onClick={() => handleGoalChange('GANHO')}
+                  className={cn(
+                    'p-4 rounded-xl border-2 transition-all text-center',
+                    goal === 'GANHO' 
+                      ? 'border-accent bg-accent/10 scale-105' 
+                      : 'border-muted hover:border-accent/50'
+                  )}
+                >
+                  <Zap className="w-8 h-8 mx-auto mb-2 text-green-500" />
+                  <div className="font-display text-lg">GANHO</div>
+                  <p className="text-xs text-muted-foreground">Ganhar massa</p>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Step 3: Activity Level */}
+          {step === 3 && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+              <div className="text-center space-y-2">
+                <div className="w-16 h-16 rounded-full gradient-primary mx-auto flex items-center justify-center mb-4">
+                  <Activity className="w-8 h-8 text-white" />
+                </div>
+                <h2 className="font-display text-3xl">Nível de Atividade</h2>
+                <p className="text-muted-foreground">Quanto você se movimenta no dia a dia?</p>
+              </div>
+              
+              <RadioGroup value={activityLevel} onValueChange={setActivityLevel} className="space-y-3">
+                {ACTIVITY_LEVELS.map((level) => (
+                  <div key={level.value} className="flex items-center space-x-3">
+                    <RadioGroupItem value={level.value} id={level.value} />
+                    <Label 
+                      htmlFor={level.value} 
+                      className={cn(
+                        "flex-1 cursor-pointer p-3 rounded-lg border transition-all",
+                        activityLevel === level.value 
+                          ? "border-primary bg-primary/5" 
+                          : "border-transparent hover:bg-muted/50"
+                      )}
+                    >
+                      <div className="font-medium">{level.label}</div>
+                      <div className="text-xs text-muted-foreground">{level.description}</div>
+                    </Label>
+                  </div>
+                ))}
+              </RadioGroup>
+
+              <div className="p-4 rounded-lg bg-muted/50 text-center">
+                <p className="text-sm text-muted-foreground">TDEE Estimado</p>
+                <p className="font-display text-3xl text-primary">{estimatedTDEE.toFixed(0)} kcal</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  💡 Para cálculo mais preciso, faça uma bioimpedância depois
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Step 4: Deficit/Surplus Adjustment */}
+          {step === 4 && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+              <div className="text-center space-y-2">
+                <div className="w-16 h-16 rounded-full gradient-primary mx-auto flex items-center justify-center mb-4">
+                  <Sparkles className="w-8 h-8 text-white" />
+                </div>
+                <h2 className="font-display text-3xl">Ajuste Fino</h2>
+                <p className="text-muted-foreground">
+                  {goal === 'GANHO' ? 'Defina seu superávit calórico' : 'Defina seu déficit calórico'}
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex justify-between items-center">
+                  <Label>
+                    {goal === 'GANHO' ? 'Superávit' : 'Déficit'}: {deficitPercentage}%
+                  </Label>
+                  <span className="text-sm text-muted-foreground">
+                    Sugestão: {getSuggestedDeficit(goal)}%
+                  </span>
+                </div>
+                
+                <Slider
+                  value={[deficitPercentage]}
+                  onValueChange={(value) => setDeficitPercentage(value[0])}
+                  min={goal === 'MANTER' ? 0 : 5}
+                  max={goal === 'GANHO' ? 20 : 30}
+                  step={5}
+                  className="py-4"
+                />
+
+                {goal !== 'MANTER' && (
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>{goal === 'GANHO' ? '5%' : '5%'}</span>
+                    <span>{goal === 'GANHO' ? '20%' : '30%'}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-4 rounded-lg bg-muted space-y-3">
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground">TDEE Estimado</span>
+                  <span className="font-medium">{estimatedTDEE.toFixed(0)} kcal</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground">
+                    {goal === 'GANHO' ? 'Superávit' : 'Déficit'}
+                  </span>
+                  <span className={cn(
+                    "font-medium",
+                    goal === 'GANHO' ? 'text-green-500' : 'text-orange-500'
+                  )}>
+                    {goal === 'GANHO' ? '+' : '-'}{Math.abs(estimatedTDEE - targetCalories).toFixed(0)} kcal
+                  </span>
+                </div>
+                <div className="border-t border-border pt-2 flex justify-between items-center">
+                  <span className="font-medium">Meta Diária</span>
+                  <span className="font-display text-2xl text-primary">{targetCalories.toFixed(0)} kcal</span>
+                </div>
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-muted-foreground">Estimativa semanal</span>
+                  <span className={cn(
+                    "font-medium",
+                    weeklyWeightChange > 0 ? 'text-orange-500' : 'text-green-500'
+                  )}>
+                    {weeklyWeightChange > 0 ? '-' : '+'}{Math.abs(weeklyWeightChange).toFixed(2)} kg/semana
+                  </span>
+                </div>
+              </div>
+
+              {deficitPercentage > 25 && goal === 'CUT' && (
+                <div className="p-3 rounded-lg bg-orange-500/10 border border-orange-500/30 text-sm text-orange-600 dark:text-orange-400">
+                  ⚠️ Déficits acima de 25% podem causar perda muscular e fadiga excessiva
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Navigation */}
+          <div className="flex justify-between pt-4">
+            <Button
+              variant="ghost"
+              onClick={() => setStep(s => s - 1)}
+              disabled={step === 1}
+              className={step === 1 ? 'invisible' : ''}
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Voltar
+            </Button>
+
+            {step < totalSteps ? (
+              <Button
+                onClick={() => setStep(s => s + 1)}
+                disabled={!canProceed()}
+              >
+                Próximo
+                <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            ) : (
+              <Button
+                onClick={handleComplete}
+                disabled={saving}
+                className="gradient-primary text-white"
+              >
+                {saving ? 'Salvando...' : 'Começar! 🚀'}
+              </Button>
+            )}
+          </div>
+
+          {/* Step indicator */}
+          <div className="flex justify-center gap-2 pt-2">
+            {Array.from({ length: totalSteps }).map((_, i) => (
+              <div
+                key={i}
+                className={cn(
+                  'w-2 h-2 rounded-full transition-all',
+                  i + 1 === step ? 'bg-primary w-4' : i + 1 < step ? 'bg-primary/50' : 'bg-muted'
+                )}
+              />
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
