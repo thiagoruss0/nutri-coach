@@ -6,11 +6,12 @@ import { cn } from '@/lib/utils';
 
 interface ComparisonSectionProps {
   date: string;
+  consumedMealsData: ReturnType<typeof useConsumedMeals>;
 }
 
-export function ComparisonSection({ date }: ComparisonSectionProps) {
+export function ComparisonSection({ date, consumedMealsData }: ComparisonSectionProps) {
   const { dailyTargets, loading: configLoading } = useUserConfiguration();
-  const { totalConsumed, loading: mealsLoading } = useConsumedMeals(date);
+  const { totalConsumed, loading: mealsLoading } = consumedMealsData;
 
   const isLoading = configLoading || mealsLoading;
 
