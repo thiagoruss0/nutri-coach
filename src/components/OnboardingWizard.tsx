@@ -8,8 +8,21 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import { useUserConfiguration, Phase, PHASE_PRESETS } from '@/hooks/useUserConfiguration';
 import { ACTIVITY_LEVELS } from '@/components/TDEECalculator';
-import { Target, Flame, Scale, Activity, Zap, ArrowLeft, ArrowRight, Sparkles, User } from 'lucide-react';
+import { Target, Flame, Scale, Activity, Zap, ArrowLeft, ArrowRight, Sparkles, User, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
+
+// Validation constants
+const VALIDATION_RANGES = {
+  age: { min: 13, max: 100 },
+  height: { min: 100, max: 250 },
+  weight: { min: 30, max: 300 },
+} as const;
+
+interface ValidationErrors {
+  age?: string;
+  height?: string;
+  weight?: string;
+}
 
 interface OnboardingWizardProps {
   onComplete: () => void;
@@ -28,8 +41,54 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
   const [goal, setGoal] = useState<Phase>(config?.goal || 'CUT');
   const [activityLevel, setActivityLevel] = useState(config?.activity_level || 'moderate');
   const [deficitPercentage, setDeficitPercentage] = useState(20); // Default 20% deficit
+  const [errors, setErrors] = useState<ValidationErrors>({});
 
   const totalSteps = 4;
+
+  // Validation function
+  const validatePersonalData = (): boolean => {
+    const newErrors: ValidationErrors = {};
+    const ageNum = parseInt(age);
+    const heightNum = parseFloat(height);
+    const weightNum = parseFloat(weight);
+
+    // Validate age (13-100 years)
+    if (!age || isNaN(ageNum)) {
+      newErrors.age = 'Por favor, informe sua idade';
+    } else if (ageNum < VALIDATION_RANGES.age.min) {
+      newErrors.age = `Idade mínima: ${VALIDATION_RANGES.age.min} anos`;
+    } else if (ageNum > VALIDATION_RANGES.age.max) {
+      newErrors.age = `Idade máxima: ${VALIDATION_RANGES.age.max} anos`;
+    }
+
+    // Validate height (100-250 cm)
+    if (!height || isNaN(heightNum)) {
+      newErrors.height = 'Por favor, informe sua altura';
+    } else if (heightNum < VALIDATION_RANGES.height.min) {
+      newErrors.height = `Altura mínima: ${VALIDATION_RANGES.height.min} cm`;
+    } else if (heightNum > VALIDATION_RANGES.height.max) {
+      newErrors.height = `Altura máxima: ${VALIDATION_RANGES.height.max} cm`;
+    }
+
+    // Validate weight (30-300 kg)
+    if (!weight || isNaN(weightNum)) {
+      newErrors.weight = 'Por favor, informe seu peso';
+    } else if (weightNum < VALIDATION_RANGES.weight.min) {
+      newErrors.weight = `Peso mínimo: ${VALIDATION_RANGES.weight.min} kg`;
+    } else if (weightNum > VALIDATION_RANGES.weight.max) {
+      newErrors.weight = `Peso máximo: ${VALIDATION_RANGES.weight.max} kg`;
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleNext = () => {
+    if (step === 1 && !validatePersonalData()) {
+      return;
+    }
+    setStep(s => s + 1);
+  };
 
   // Calculate estimated TDEE using complete Mifflin-St Jeor formula
   const estimatedTDEE = useMemo(() => {
@@ -109,8 +168,16 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
 
   const canProceed = () => {
     switch (step) {
-      case 1: 
-        return parseFloat(weight) > 0 && parseFloat(height) > 0 && parseInt(age) > 0;
+      case 1: {
+        const ageNum = parseInt(age);
+        const heightNum = parseFloat(height);
+        const weightNum = parseFloat(weight);
+        return (
+          !isNaN(ageNum) && ageNum >= VALIDATION_RANGES.age.min && ageNum <= VALIDATION_RANGES.age.max &&
+          !isNaN(heightNum) && heightNum >= VALIDATION_RANGES.height.min && heightNum <= VALIDATION_RANGES.height.max &&
+          !isNaN(weightNum) && weightNum >= VALIDATION_RANGES.weight.min && weightNum <= VALIDATION_RANGES.weight.max
+        );
+      }
       case 2: return true;
       case 3: return true;
       case 4: return true;
@@ -179,12 +246,24 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
                       id="age"
                       type="number"
                       value={age}
-                      onChange={(e) => setAge(e.target.value)}
-                      className="text-center text-xl font-display h-12"
+                      onChange={(e) => {
+                        setAge(e.target.value);
+                        setErrors(prev => ({ ...prev, age: undefined }));
+                      }}
+                      className={cn(
+                        "text-center text-xl font-display h-12",
+                        errors.age && "border-destructive focus-visible:ring-destructive"
+                      )}
                       placeholder="30"
                     />
                     <span className="text-sm text-muted-foreground">anos</span>
                   </div>
+                  {errors.age && (
+                    <div className="flex items-center gap-1 text-destructive text-xs">
+                      <AlertCircle className="w-3 h-3" />
+                      <span>{errors.age}</span>
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="height" className="text-center block text-sm">Altura</Label>
@@ -193,12 +272,24 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
                       id="height"
                       type="number"
                       value={height}
-                      onChange={(e) => setHeight(e.target.value)}
-                      className="text-center text-xl font-display h-12"
+                      onChange={(e) => {
+                        setHeight(e.target.value);
+                        setErrors(prev => ({ ...prev, height: undefined }));
+                      }}
+                      className={cn(
+                        "text-center text-xl font-display h-12",
+                        errors.height && "border-destructive focus-visible:ring-destructive"
+                      )}
                       placeholder="175"
                     />
                     <span className="text-sm text-muted-foreground">cm</span>
                   </div>
+                  {errors.height && (
+                    <div className="flex items-center gap-1 text-destructive text-xs">
+                      <AlertCircle className="w-3 h-3" />
+                      <span>{errors.height}</span>
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="weight" className="text-center block text-sm">Peso</Label>
@@ -208,12 +299,24 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
                       type="number"
                       step="0.1"
                       value={weight}
-                      onChange={(e) => setWeight(e.target.value)}
-                      className="text-center text-xl font-display h-12"
+                      onChange={(e) => {
+                        setWeight(e.target.value);
+                        setErrors(prev => ({ ...prev, weight: undefined }));
+                      }}
+                      className={cn(
+                        "text-center text-xl font-display h-12",
+                        errors.weight && "border-destructive focus-visible:ring-destructive"
+                      )}
                       placeholder="70"
                     />
                     <span className="text-sm text-muted-foreground">kg</span>
                   </div>
+                  {errors.weight && (
+                    <div className="flex items-center gap-1 text-destructive text-xs">
+                      <AlertCircle className="w-3 h-3" />
+                      <span>{errors.weight}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -410,7 +513,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
 
             {step < totalSteps ? (
               <Button
-                onClick={() => setStep(s => s + 1)}
+                onClick={handleNext}
                 disabled={!canProceed()}
               >
                 Próximo
