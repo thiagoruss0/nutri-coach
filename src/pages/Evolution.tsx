@@ -17,6 +17,8 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { GoalsPanel } from '@/components/GoalsPanel';
 import { TDEECalculator } from '@/components/TDEECalculator';
 import { WeightTrendChart } from '@/components/WeightTrendChart';
+import { WeightProjectionChart } from '@/components/WeightProjectionChart';
+import { useUserConfiguration } from '@/hooks/useUserConfiguration';
 import { toast } from 'sonner';
 
 interface BodyEvolution {
@@ -40,6 +42,7 @@ interface BodyEvolution {
 
 export default function Evolution() {
   const { user } = useAuth();
+  const { config } = useUserConfiguration();
   const [records, setRecords] = useState<BodyEvolution[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -314,6 +317,16 @@ export default function Evolution() {
           currentWeight={latestRecord?.weight || null}
           currentBodyFat={latestRecord?.body_fat_percentage || null}
         />
+
+        {/* Weight Projection Chart */}
+        {config?.target_weight && (
+          <WeightProjectionChart
+            currentWeight={latestRecord?.weight || config.current_weight}
+            targetWeight={config.target_weight}
+            deadline={config.goal_deadline}
+            actualRecords={records.map(r => ({ date: r.date, weight: r.weight }))}
+          />
+        )}
 
         {/* Chart */}
         {records.length > 1 ? (
