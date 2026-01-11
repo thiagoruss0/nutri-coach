@@ -5,11 +5,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 interface MealsSectionProps {
   date: string;
+  consumedMealsData: ReturnType<typeof useConsumedMeals>;
 }
 
-export function MealsSection({ date }: MealsSectionProps) {
+export function MealsSection({ date, consumedMealsData }: MealsSectionProps) {
   const { mealTargets, config, loading: configLoading } = useUserConfiguration();
-  const { getMealByType, upsertMeal, loading: mealsLoading } = useConsumedMeals(date);
+  const { getMealByType, upsertMeal, loading: mealsLoading } = consumedMealsData;
 
   const isLoading = configLoading || mealsLoading;
 

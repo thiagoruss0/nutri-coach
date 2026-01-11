@@ -8,11 +8,12 @@ import { ptBR } from 'date-fns/locale';
 
 interface DailyOverviewProps {
   date: string;
+  consumedMealsData: ReturnType<typeof useConsumedMeals>;
 }
 
-export function DailyOverview({ date }: DailyOverviewProps) {
+export function DailyOverview({ date, consumedMealsData }: DailyOverviewProps) {
   const { dailyTargets, config, loading: configLoading } = useUserConfiguration();
-  const { totalConsumed, loading: mealsLoading } = useConsumedMeals(date);
+  const { totalConsumed, loading: mealsLoading } = consumedMealsData;
 
   const isLoading = configLoading || mealsLoading;
 

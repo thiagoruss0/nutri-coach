@@ -8,11 +8,15 @@ import { ComparisonSection } from '@/components/ComparisonSection';
 import { AlertsPanel } from '@/components/AlertsPanel';
 import { WeeklySuggestionsPanel } from '@/components/WeeklySuggestionsPanel';
 import { useAlerts } from '@/hooks/useAlerts';
+import { useConsumedMeals } from '@/hooks/useConsumedMeals';
 
 export default function Dashboard() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const dateString = format(selectedDate, 'yyyy-MM-dd');
   const { alerts, isTrainingDay } = useAlerts(dateString);
+  
+  // Centralized consumed meals state - single source of truth
+  const consumedMealsData = useConsumedMeals(dateString);
 
   return (
     <div className="min-h-screen bg-background">
@@ -27,11 +31,11 @@ export default function Dashboard() {
         {/* Daily Alerts Panel */}
         <AlertsPanel alerts={alerts} isTrainingDay={isTrainingDay} />
 
-        <DailyOverview date={dateString} />
+        <DailyOverview date={dateString} consumedMealsData={consumedMealsData} />
         
-        <MealsSection date={dateString} />
+        <MealsSection date={dateString} consumedMealsData={consumedMealsData} />
         
-        <ComparisonSection date={dateString} />
+        <ComparisonSection date={dateString} consumedMealsData={consumedMealsData} />
 
         {/* Weekly Suggestions */}
         <WeeklySuggestionsPanel />
