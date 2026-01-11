@@ -227,6 +227,108 @@ export type Database = {
           },
         ]
       }
+      monthly_reports: {
+        Row: {
+          ai_highlights: Json | null
+          ai_recommendations: Json | null
+          ai_summary: string | null
+          avg_daily_calories: number | null
+          avg_daily_carbs: number | null
+          avg_daily_fat: number | null
+          avg_daily_protein: number | null
+          avg_weight: number | null
+          body_fat_change: number | null
+          checkins_ahead: number | null
+          checkins_behind: number | null
+          checkins_on_track: number | null
+          created_at: string
+          days_logged: number | null
+          deficit_adjustments: Json | null
+          end_body_fat: number | null
+          end_weight: number | null
+          generated_at: string | null
+          goal_progress_percentage: number | null
+          highest_weight: number | null
+          id: string
+          lowest_weight: number | null
+          pace_status: string | null
+          report_month: string
+          start_body_fat: number | null
+          start_weight: number | null
+          total_adjustments: number | null
+          total_checkins: number | null
+          updated_at: string
+          user_id: string
+          weight_change: number | null
+        }
+        Insert: {
+          ai_highlights?: Json | null
+          ai_recommendations?: Json | null
+          ai_summary?: string | null
+          avg_daily_calories?: number | null
+          avg_daily_carbs?: number | null
+          avg_daily_fat?: number | null
+          avg_daily_protein?: number | null
+          avg_weight?: number | null
+          body_fat_change?: number | null
+          checkins_ahead?: number | null
+          checkins_behind?: number | null
+          checkins_on_track?: number | null
+          created_at?: string
+          days_logged?: number | null
+          deficit_adjustments?: Json | null
+          end_body_fat?: number | null
+          end_weight?: number | null
+          generated_at?: string | null
+          goal_progress_percentage?: number | null
+          highest_weight?: number | null
+          id?: string
+          lowest_weight?: number | null
+          pace_status?: string | null
+          report_month: string
+          start_body_fat?: number | null
+          start_weight?: number | null
+          total_adjustments?: number | null
+          total_checkins?: number | null
+          updated_at?: string
+          user_id: string
+          weight_change?: number | null
+        }
+        Update: {
+          ai_highlights?: Json | null
+          ai_recommendations?: Json | null
+          ai_summary?: string | null
+          avg_daily_calories?: number | null
+          avg_daily_carbs?: number | null
+          avg_daily_fat?: number | null
+          avg_daily_protein?: number | null
+          avg_weight?: number | null
+          body_fat_change?: number | null
+          checkins_ahead?: number | null
+          checkins_behind?: number | null
+          checkins_on_track?: number | null
+          created_at?: string
+          days_logged?: number | null
+          deficit_adjustments?: Json | null
+          end_body_fat?: number | null
+          end_weight?: number | null
+          generated_at?: string | null
+          goal_progress_percentage?: number | null
+          highest_weight?: number | null
+          id?: string
+          lowest_weight?: number | null
+          pace_status?: string | null
+          report_month?: string
+          start_body_fat?: number | null
+          start_weight?: number | null
+          total_adjustments?: number | null
+          total_checkins?: number | null
+          updated_at?: string
+          user_id?: string
+          weight_change?: number | null
+        }
+        Relationships: []
+      }
       performance_logs: {
         Row: {
           created_at: string
