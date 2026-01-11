@@ -15,12 +15,15 @@ import {
   Target,
   Download,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Loader2
 } from 'lucide-react';
 import { MonthlyReport, AIHighlight } from '@/hooks/useMonthlyReports';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
+import { usePDFExport } from '@/hooks/usePDFExport';
+import { MonthlyReportPDF } from './MonthlyReportPDF';
 
 interface MonthlyReportCardProps {
   report: MonthlyReport;
@@ -29,6 +32,9 @@ interface MonthlyReportCardProps {
 
 export function MonthlyReportCard({ report, expanded: initialExpanded = false }: MonthlyReportCardProps) {
   const [expanded, setExpanded] = useState(initialExpanded);
+  const [showPrintVersion, setShowPrintVersion] = useState(false);
+  const reportRef = useRef<HTMLDivElement>(null);
+  const { exportToPDF, isExporting } = usePDFExport();
   
   const reportDate = new Date(report.report_month);
   const monthLabel = format(reportDate, "MMMM 'de' yyyy", { locale: ptBR });
@@ -55,8 +61,26 @@ export function MonthlyReportCard({ report, expanded: initialExpanded = false }:
     }
   };
 
-  const handleExportPDF = () => {
-    window.print();
+  const handleExportPDF = async () => {
+    setShowPrintVersion(true);
+    
+    // Wait for render
+    await new Promise(resolve => setTimeout(resolve, 100));
+    
+    if (reportRef.current) {
+      const monthSlug = format(reportDate, 'MMMM-yyyy', { locale: ptBR }).toLowerCase().replace(/\s/g, '-');
+      
+      try {
+        await exportToPDF(reportRef.current, {
+          filename: `relatorio-${monthSlug}.pdf`,
+          orientation: 'portrait'
+        });
+      } catch (error) {
+        console.error('Erro ao exportar PDF:', error);
+      }
+    }
+    
+    setShowPrintVersion(false);
   };
 
   const weightChangeColor = report.weight_change
@@ -68,6 +92,7 @@ export function MonthlyReportCard({ report, expanded: initialExpanded = false }:
   const WeightIcon = report.weight_change && report.weight_change < 0 ? TrendingDown : TrendingUp;
 
   return (
+    <>
     <Card className="w-full print:shadow-none print:border-0">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
@@ -83,8 +108,18 @@ export function MonthlyReportCard({ report, expanded: initialExpanded = false }:
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handleExportPDF} className="print:hidden">
-              <Download className="h-4 w-4 mr-1" />
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={handleExportPDF} 
+              disabled={isExporting}
+              className="print:hidden"
+            >
+              {isExporting ? (
+                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4 mr-1" />
+              )}
               PDF
             </Button>
             <Button 
@@ -340,5 +375,16 @@ export function MonthlyReportCard({ report, expanded: initialExpanded = false }:
         )}
       </CardContent>
     </Card>
+
+    {/* PDF Version - rendered off-screen */}
+    {showPrintVersion && (
+      <div 
+        style={{ position: 'absolute', left: '-9999px', top: 0 }}
+        aria-hidden="true"
+      >
+        <MonthlyReportPDF ref={reportRef} report={report} />
+      </div>
+    )}
+  </>
   );
 }
