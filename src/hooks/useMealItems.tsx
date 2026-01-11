@@ -63,15 +63,18 @@ export function useMealItems(consumedMealId: string | null) {
 
   const addItem = useCallback(async (
     food: Food,
-    quantity: number = 1
+    grams: number = 100
   ): Promise<MealFoodItem | null> => {
     if (!consumedMealId) return null;
 
+    // Calculate multiplier based on grams vs serving size
+    const multiplier = grams / food.serving_size;
+    
     const calculatedMacros = {
-      protein_grams: Math.round(food.protein_grams * quantity * 10) / 10,
-      carbs_grams: Math.round(food.carbs_grams * quantity * 10) / 10,
-      fat_grams: Math.round(food.fat_grams * quantity * 10) / 10,
-      calories: Math.round(food.calories * quantity),
+      protein_grams: Math.round(food.protein_grams * multiplier * 10) / 10,
+      carbs_grams: Math.round(food.carbs_grams * multiplier * 10) / 10,
+      fat_grams: Math.round(food.fat_grams * multiplier * 10) / 10,
+      calories: Math.round(food.calories * multiplier),
     };
 
     try {
@@ -81,8 +84,8 @@ export function useMealItems(consumedMealId: string | null) {
           consumed_meal_id: consumedMealId,
           food_id: food.id,
           food_name: food.name,
-          quantity,
-          serving_size: food.serving_size,
+          quantity: multiplier, // Store multiplier for compatibility
+          serving_size: grams, // Store actual grams consumed
           ...calculatedMacros,
         })
         .select()

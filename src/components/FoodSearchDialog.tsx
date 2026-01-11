@@ -28,7 +28,7 @@ export function FoodSearchDialog({
   const { foods, loading, searchFoods } = useFoods();
   const [query, setQuery] = useState('');
   const [selectedFood, setSelectedFood] = useState<Food | null>(null);
-  const [quantity, setQuantity] = useState(1);
+  const [grams, setGrams] = useState(100);
   const [isAdding, setIsAdding] = useState(false);
 
   // Debounced search
@@ -43,36 +43,39 @@ export function FoodSearchDialog({
 
   const handleSelectFood = useCallback((food: Food) => {
     setSelectedFood(food);
-    setQuantity(1);
+    setGrams(food.serving_size || 100);
   }, []);
 
   const handleConfirmAdd = useCallback(async () => {
     if (selectedFood && !isAdding) {
       setIsAdding(true);
       try {
-        await onSelectFood(selectedFood, quantity);
+        await onSelectFood(selectedFood, grams);
         setSelectedFood(null);
         setQuery('');
-        setQuantity(1);
+        setGrams(100);
         onOpenChange(false);
       } finally {
         setIsAdding(false);
       }
     }
-  }, [selectedFood, quantity, onSelectFood, onOpenChange, isAdding]);
+  }, [selectedFood, grams, onSelectFood, onOpenChange, isAdding]);
 
   const handleClose = () => {
     setSelectedFood(null);
     setQuery('');
-    setQuantity(1);
+    setGrams(100);
     onOpenChange(false);
   };
 
+  // Calculate multiplier based on grams vs serving size
+  const multiplier = selectedFood ? grams / selectedFood.serving_size : 1;
+  
   const calculatedMacros = selectedFood ? {
-    calories: Math.round(selectedFood.calories * quantity),
-    protein: Math.round(selectedFood.protein_grams * quantity * 10) / 10,
-    carbs: Math.round(selectedFood.carbs_grams * quantity * 10) / 10,
-    fat: Math.round(selectedFood.fat_grams * quantity * 10) / 10,
+    calories: Math.round(selectedFood.calories * multiplier),
+    protein: Math.round(selectedFood.protein_grams * multiplier * 10) / 10,
+    carbs: Math.round(selectedFood.carbs_grams * multiplier * 10) / 10,
+    fat: Math.round(selectedFood.fat_grams * multiplier * 10) / 10,
   } : null;
 
   return (
@@ -172,38 +175,40 @@ export function FoodSearchDialog({
                 </Button>
               </div>
 
-              {/* Quantity Selector */}
+              {/* Quantity Selector - Grams */}
               <div className="space-y-2">
-                <label className="text-sm font-medium">Quantidade (porções)</label>
+                <label className="text-sm font-medium">Quantidade (gramas)</label>
                 <div className="flex items-center gap-2">
                   <Button
                     variant="outline"
                     size="icon"
-                    onClick={() => setQuantity(Math.max(0.25, quantity - 0.25))}
-                    disabled={quantity <= 0.25}
+                    onClick={() => setGrams(Math.max(1, grams - 10))}
+                    disabled={grams <= 1}
                   >
                     -
                   </Button>
                   <Input
                     type="number"
-                    value={quantity}
-                    onChange={(e) => setQuantity(Math.max(0.25, parseFloat(e.target.value) || 0.25))}
+                    value={grams}
+                    onChange={(e) => setGrams(Math.max(1, parseInt(e.target.value) || 1))}
                     className="w-24 text-center"
-                    step={0.25}
-                    min={0.25}
+                    step={1}
+                    min={1}
                   />
                   <Button
                     variant="outline"
                     size="icon"
-                    onClick={() => setQuantity(quantity + 0.25)}
+                    onClick={() => setGrams(grams + 10)}
                   >
                     +
                   </Button>
                   <span className="text-sm text-muted-foreground">
-                    = {Math.round(selectedFood.serving_size * quantity)}
                     {selectedFood.serving_unit}
                   </span>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  Porção padrão: {selectedFood.serving_size}{selectedFood.serving_unit}
+                </p>
               </div>
 
               {/* Calculated Macros Preview */}
