@@ -24,10 +24,11 @@ export function usePDFExport() {
       filename: 'relatorio.pdf',
       image: { type: 'jpeg' as const, quality: 0.98 },
       html2canvas: { 
-        scale: 2,
+        scale: 3,
         useCORS: true,
         logging: false,
-        backgroundColor: '#ffffff'
+        backgroundColor: '#ffffff',
+        allowTaint: true,
       },
       jsPDF: { 
         unit: 'mm', 

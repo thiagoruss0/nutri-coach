@@ -242,6 +242,8 @@ export type Database = {
           checkins_behind: number | null
           checkins_on_track: number | null
           created_at: string
+          daily_nutrition_data: Json | null
+          daily_weight_data: Json | null
           days_logged: number | null
           deficit_adjustments: Json | null
           end_body_fat: number | null
@@ -275,6 +277,8 @@ export type Database = {
           checkins_behind?: number | null
           checkins_on_track?: number | null
           created_at?: string
+          daily_nutrition_data?: Json | null
+          daily_weight_data?: Json | null
           days_logged?: number | null
           deficit_adjustments?: Json | null
           end_body_fat?: number | null
@@ -308,6 +312,8 @@ export type Database = {
           checkins_behind?: number | null
           checkins_on_track?: number | null
           created_at?: string
+          daily_nutrition_data?: Json | null
+          daily_weight_data?: Json | null
           days_logged?: number | null
           deficit_adjustments?: Json | null
           end_body_fat?: number | null
