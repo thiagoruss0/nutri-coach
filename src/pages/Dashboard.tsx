@@ -9,6 +9,7 @@ import { AlertsPanel } from '@/components/AlertsPanel';
 import { WeeklySuggestionsPanel } from '@/components/WeeklySuggestionsPanel';
 import { PerformanceInput } from '@/components/PerformanceInput';
 import { DeficitIndicator } from '@/components/DeficitIndicator';
+import { GoalAlertsCard } from '@/components/GoalAlertsCard';
 import { useAlerts } from '@/hooks/useAlerts';
 import { useConsumedMeals } from '@/hooks/useConsumedMeals';
 import { useUserConfiguration } from '@/hooks/useUserConfiguration';
@@ -31,6 +32,9 @@ export default function Dashboard() {
           <h1 className="font-display text-4xl">Dashboard</h1>
           <DateSelector date={selectedDate} onChange={setSelectedDate} />
         </div>
+
+        {/* Goal Progress Alerts */}
+        <GoalAlertsCard />
 
         {/* Daily Alerts Panel */}
         <AlertsPanel alerts={alerts} isTrainingDay={isTrainingDay} />

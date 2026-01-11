@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import { useUserConfiguration, Phase } from './useUserConfiguration';
 import { useConsumedMeals } from './useConsumedMeals';
 
-export type AlertLevel = 'ok' | 'warning' | 'danger';
-export type AlertType = 'carbs_low' | 'protein_low' | 'calories_low' | 'calories_high' | 'training_day_carbs';
+export type AlertLevel = 'ok' | 'warning' | 'danger' | 'success';
+export type AlertType = 'carbs_low' | 'protein_low' | 'calories_low' | 'calories_high' | 'training_day_carbs' | 'goal_progress';
 
 export interface Alert {
   id: string;

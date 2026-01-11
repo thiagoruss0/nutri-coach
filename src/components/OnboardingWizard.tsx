@@ -8,7 +8,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import { useUserConfiguration, Phase, PHASE_PRESETS } from '@/hooks/useUserConfiguration';
 import { ACTIVITY_LEVELS } from '@/components/TDEECalculator';
-import { Target, Flame, Scale, Activity, Zap, ArrowLeft, ArrowRight, Sparkles, User, AlertCircle, TrendingDown, TrendingUp, Calendar } from 'lucide-react';
+import { Target, Flame, Scale, Activity, Zap, ArrowLeft, ArrowRight, Sparkles, User, AlertCircle, TrendingDown, TrendingUp, Calendar, Percent } from 'lucide-react';
 import { toast } from 'sonner';
 
 // Validation constants
@@ -17,6 +17,7 @@ const VALIDATION_RANGES = {
   height: { min: 100, max: 250 },
   weight: { min: 30, max: 300 },
   targetWeight: { min: 30, max: 300 },
+  targetBodyFat: { min: 3, max: 50 },
 } as const;
 
 interface ValidationErrors {
@@ -24,6 +25,7 @@ interface ValidationErrors {
   height?: string;
   weight?: string;
   targetWeight?: string;
+  targetBodyFat?: string;
 }
 
 interface OnboardingWizardProps {
@@ -44,6 +46,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
   const [activityLevel, setActivityLevel] = useState(config?.activity_level || 'moderate');
   const [deficitPercentage, setDeficitPercentage] = useState(20); // Default 20% deficit
   const [targetWeight, setTargetWeight] = useState(config?.target_weight?.toString() || '');
+  const [targetBodyFat, setTargetBodyFat] = useState(config?.target_body_fat?.toString() || '');
   const [errors, setErrors] = useState<ValidationErrors>({});
 
   const totalSteps = 5;
@@ -161,6 +164,23 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
     return !newErrors.targetWeight;
   };
 
+  // Validate target body fat
+  const validateTargetBodyFat = (): boolean => {
+    const newErrors: ValidationErrors = {};
+    const targetBodyFatNum = parseFloat(targetBodyFat);
+
+    if (targetBodyFat && !isNaN(targetBodyFatNum)) {
+      if (targetBodyFatNum < VALIDATION_RANGES.targetBodyFat.min) {
+        newErrors.targetBodyFat = `Meta mínima: ${VALIDATION_RANGES.targetBodyFat.min}%`;
+      } else if (targetBodyFatNum > VALIDATION_RANGES.targetBodyFat.max) {
+        newErrors.targetBodyFat = `Meta máxima: ${VALIDATION_RANGES.targetBodyFat.max}%`;
+      }
+    }
+
+    setErrors(prev => ({ ...prev, ...newErrors }));
+    return !newErrors.targetBodyFat;
+  };
+
   // Get suggested deficit based on goal
   const getSuggestedDeficit = (selectedGoal: Phase) => {
     switch (selectedGoal) {
@@ -177,8 +197,13 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
   };
 
   const handleComplete = async (skipTargetWeight = false) => {
-    if (!skipTargetWeight && targetWeight && !validateTargetWeight()) {
-      return;
+    if (!skipTargetWeight) {
+      if (targetWeight && !validateTargetWeight()) {
+        return;
+      }
+      if (targetBodyFat && !validateTargetBodyFat()) {
+        return;
+      }
     }
     
     setSaving(true);
@@ -202,6 +227,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
         bmr_source: 'Mifflin-St Jeor',
         onboarding_completed: true,
         target_weight: targetWeight ? parseFloat(targetWeight) : null,
+        target_body_fat: targetBodyFat ? parseFloat(targetBodyFat) : null,
       });
       
       toast.success('Configuração inicial concluída!');
@@ -658,8 +684,49 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
                 ℹ️ Você pode ajustar isso depois nas Configurações
               </div>
 
+              {/* Target Body Fat Section */}
+              <div className="border-t border-border pt-4 space-y-4">
+                <div className="text-center">
+                  <div className="flex items-center justify-center gap-2 text-muted-foreground mb-2">
+                    <Percent className="w-4 h-4" />
+                    <span className="text-sm font-medium">Meta de Gordura Corporal (opcional)</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 max-w-xs mx-auto">
+                  <Input
+                    id="targetBodyFat"
+                    type="number"
+                    step="0.1"
+                    value={targetBodyFat}
+                    onChange={(e) => {
+                      setTargetBodyFat(e.target.value);
+                      setErrors(prev => ({ ...prev, targetBodyFat: undefined }));
+                    }}
+                    className={cn(
+                      "text-center text-xl font-display h-12",
+                      errors.targetBodyFat && "border-destructive focus-visible:ring-destructive"
+                    )}
+                    placeholder={goal === 'CUT' ? '12' : '15'}
+                  />
+                  <span className="text-lg text-muted-foreground">%</span>
+                </div>
+                {errors.targetBodyFat && (
+                  <div className="flex items-center justify-center gap-1 text-destructive text-sm">
+                    <AlertCircle className="w-4 h-4" />
+                    <span>{errors.targetBodyFat}</span>
+                  </div>
+                )}
+
+                {targetBodyFat && (
+                  <p className="text-center text-xs text-muted-foreground">
+                    💡 Faça bioimpedâncias regularmente para acompanhar seu progresso
+                  </p>
+                )}
+              </div>
+
               {/* Skip button */}
-              <div className="text-center">
+              <div className="text-center pt-2">
                 <Button
                   variant="ghost"
                   size="sm"
