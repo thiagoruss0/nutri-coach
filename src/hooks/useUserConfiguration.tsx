@@ -45,6 +45,8 @@ export interface UserConfiguration {
   bmr_source: string | null;
   deficit_percentage: number;
   use_tdee_based_targets: boolean;
+  // Onboarding
+  onboarding_completed: boolean;
 }
 
 export interface PhasePreset {
@@ -114,6 +116,8 @@ const defaultConfig: Omit<UserConfiguration, 'id' | 'user_id'> = {
   bmr_source: null,
   deficit_percentage: 0.20,
   use_tdee_based_targets: false,
+  // Onboarding
+  onboarding_completed: false,
 };
 
 export function useUserConfiguration() {
@@ -274,7 +278,7 @@ export function useUserConfiguration() {
   } : null;
 
   // Save TDEE and enable TDEE-based targets
-  const saveTDEE = async (tdee: number, activityLevel: string, bmrSource: string) => {
+  const saveTDEE = async (tdee: number, activityLevel: string, bmrSource: string, preserveDeficit: boolean = false) => {
     if (!config) return;
     
     const deficitByPhase: Record<Phase, number> = {
@@ -287,8 +291,16 @@ export function useUserConfiguration() {
       tdee,
       activity_level: activityLevel,
       bmr_source: bmrSource,
-      deficit_percentage: deficitByPhase[config.goal],
+      // Only set default deficit if not preserving current value
+      deficit_percentage: preserveDeficit ? config.deficit_percentage : deficitByPhase[config.goal],
       use_tdee_based_targets: true,
+    });
+  };
+
+  // Update deficit percentage manually
+  const updateDeficitPercentage = async (percentage: number) => {
+    await updateConfig({
+      deficit_percentage: percentage,
     });
   };
 
@@ -311,6 +323,7 @@ export function useUserConfiguration() {
     thresholds,
     saveTDEE,
     disableTDEE,
+    updateDeficitPercentage,
     refetch: fetchConfig 
   };
 }

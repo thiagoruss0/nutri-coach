@@ -1,18 +1,23 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useUserConfiguration } from '@/hooks/useUserConfiguration';
 import Dashboard from './Dashboard';
+import { OnboardingWizard } from '@/components/OnboardingWizard';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const Index = () => {
-  const { user, loading } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const { config, loading: configLoading, refetch } = useUserConfiguration();
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!loading && !user) {
+    if (!authLoading && !user) {
       navigate('/auth');
     }
-  }, [user, loading, navigate]);
+  }, [user, authLoading, navigate]);
+
+  const loading = authLoading || configLoading;
 
   if (loading) {
     return (
@@ -28,6 +33,11 @@ const Index = () => {
 
   if (!user) {
     return null;
+  }
+
+  // Show onboarding wizard for new users
+  if (config && !config.onboarding_completed) {
+    return <OnboardingWizard onComplete={refetch} />;
   }
 
   return <Dashboard />;

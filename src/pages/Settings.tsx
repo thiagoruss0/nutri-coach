@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { AppHeader } from '@/components/AppHeader';
 import { useUserConfiguration, Phase, PHASE_PRESETS } from '@/hooks/useUserConfiguration';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,11 +7,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download, Zap, Calculator } from 'lucide-react';
+import { Slider } from '@/components/ui/slider';
+import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download, Zap, Calculator, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import { ExportDataDialog } from '@/components/ExportDataDialog';
 import { ACTIVITY_LEVELS } from '@/components/TDEECalculator';
+import { toast } from 'sonner';
 
 const WEEKDAYS = [
   { value: 0, label: 'Dom' },
@@ -24,9 +26,10 @@ const WEEKDAYS = [
 ];
 
 export default function Settings() {
-  const { config, loading, updateConfig, applyPhasePreset } = useUserConfiguration();
+  const { config, loading, updateConfig, applyPhasePreset, updateDeficitPercentage } = useUserConfiguration();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [deficitSliderValue, setDeficitSliderValue] = useState(20);
   
   const [weight, setWeight] = useState('');
   const [goal, setGoal] = useState<Phase>('CUT');
@@ -55,6 +58,11 @@ export default function Settings() {
       setThresholdProteinLow(config.threshold_protein_low?.toString() || '0.95');
       setThresholdCaloriesLow(config.threshold_calories_low?.toString() || '0.90');
       setThresholdCaloriesHigh(config.threshold_calories_high?.toString() || '1.10');
+      // Set deficit slider value (convert to positive percentage for display)
+      const displayDeficit = config.deficit_percentage < 0 
+        ? Math.abs(config.deficit_percentage * 100) 
+        : config.deficit_percentage * 100;
+      setDeficitSliderValue(displayDeficit);
     }
   }, [config]);
 
@@ -365,40 +373,211 @@ export default function Settings() {
             </div>
 
             {config?.use_tdee_based_targets && config?.tdee && (
-              <div className="p-4 rounded-lg bg-muted/50 space-y-2">
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <span className="text-muted-foreground">TDEE Atual:</span>
-                    <span className="font-display text-lg ml-2">{config.tdee.toFixed(0)} kcal</span>
+              <div className="space-y-6">
+                {/* TDEE Info */}
+                <div className="p-4 rounded-lg bg-muted/50 space-y-2">
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">TDEE Atual:</span>
+                      <span className="font-display text-lg ml-2">{config.tdee.toFixed(0)} kcal</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Nível de Atividade:</span>
+                      <span className="font-medium ml-2">
+                        {ACTIVITY_LEVELS.find(l => l.value === config.activity_level)?.label || config.activity_level}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Fonte BMR:</span>
+                      <span className="font-medium ml-2">{config.bmr_source || 'N/A'}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Déficit/Superávit:</span>
+                      <span className="font-medium ml-2">
+                        {config.deficit_percentage > 0 
+                          ? `-${(config.deficit_percentage * 100).toFixed(0)}%` 
+                          : config.deficit_percentage < 0 
+                          ? `+${Math.abs(config.deficit_percentage * 100).toFixed(0)}%`
+                          : '0%'
+                        }
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-muted-foreground">Nível de Atividade:</span>
-                    <span className="font-medium ml-2">
-                      {ACTIVITY_LEVELS.find(l => l.value === config.activity_level)?.label || config.activity_level}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Fonte BMR:</span>
-                    <span className="font-medium ml-2">{config.bmr_source || 'N/A'}</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Déficit/Superávit:</span>
-                    <span className="font-medium ml-2">
-                      {config.deficit_percentage > 0 
-                        ? `-${(config.deficit_percentage * 100).toFixed(0)}%` 
-                        : config.deficit_percentage < 0 
-                        ? `+${Math.abs(config.deficit_percentage * 100).toFixed(0)}%`
-                        : '0%'
-                      }
-                    </span>
-                  </div>
+                  <Link to="/bioimpedance">
+                    <Button variant="outline" size="sm" className="mt-2">
+                      <Calculator className="w-4 h-4 mr-2" />
+                      Recalcular TDEE
+                    </Button>
+                  </Link>
                 </div>
-                <Link to="/bioimpedance">
-                  <Button variant="outline" size="sm" className="mt-2">
-                    <Calculator className="w-4 h-4 mr-2" />
-                    Recalcular TDEE
+
+                {/* Deficit/Surplus Slider */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-base font-medium">
+                      {goal === 'GANHO' ? 'Superávit Calórico' : 'Déficit Calórico'}
+                    </Label>
+                    <span className="text-sm text-muted-foreground">
+                      Sugestão: {goal === 'CUT' ? '20%' : goal === 'GANHO' ? '10%' : '0%'}
+                    </span>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-2xl font-display">
+                        {goal === 'GANHO' ? '+' : '-'}{deficitSliderValue}%
+                      </span>
+                      <div className="flex gap-2">
+                        {goal === 'CUT' && (
+                          <>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => setDeficitSliderValue(15)}
+                              className={cn(deficitSliderValue === 15 && 'border-primary')}
+                            >
+                              -15%
+                            </Button>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => setDeficitSliderValue(20)}
+                              className={cn(deficitSliderValue === 20 && 'border-primary')}
+                            >
+                              -20%
+                            </Button>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => setDeficitSliderValue(25)}
+                              className={cn(deficitSliderValue === 25 && 'border-primary')}
+                            >
+                              -25%
+                            </Button>
+                          </>
+                        )}
+                        {goal === 'MANTER' && (
+                          <>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => setDeficitSliderValue(5)}
+                              className={cn(deficitSliderValue === 5 && 'border-primary')}
+                            >
+                              ±5%
+                            </Button>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => setDeficitSliderValue(0)}
+                              className={cn(deficitSliderValue === 0 && 'border-primary')}
+                            >
+                              0%
+                            </Button>
+                          </>
+                        )}
+                        {goal === 'GANHO' && (
+                          <>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => setDeficitSliderValue(10)}
+                              className={cn(deficitSliderValue === 10 && 'border-primary')}
+                            >
+                              +10%
+                            </Button>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => setDeficitSliderValue(15)}
+                              className={cn(deficitSliderValue === 15 && 'border-primary')}
+                            >
+                              +15%
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    
+                    <Slider
+                      value={[deficitSliderValue]}
+                      onValueChange={(value) => setDeficitSliderValue(value[0])}
+                      min={goal === 'MANTER' ? 0 : 5}
+                      max={goal === 'GANHO' ? 20 : 30}
+                      step={1}
+                      className="py-4"
+                    />
+                    
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>{goal === 'GANHO' ? '+5%' : goal === 'MANTER' ? '0%' : '-5%'}</span>
+                      <span>{goal === 'GANHO' ? '+20%' : goal === 'MANTER' ? '10%' : '-30%'}</span>
+                    </div>
+                  </div>
+
+                  {/* Calculated values */}
+                  <div className="p-4 rounded-lg bg-muted space-y-2">
+                    <div className="flex justify-between items-center">
+                      <span className="text-muted-foreground">TDEE</span>
+                      <span className="font-medium">{config.tdee.toFixed(0)} kcal</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-muted-foreground">
+                        {goal === 'GANHO' ? 'Superávit' : 'Déficit'}
+                      </span>
+                      <span className={cn(
+                        "font-medium",
+                        goal === 'GANHO' ? 'text-green-500' : 'text-orange-500'
+                      )}>
+                        {goal === 'GANHO' ? '+' : '-'}{(config.tdee * deficitSliderValue / 100).toFixed(0)} kcal
+                      </span>
+                    </div>
+                    <div className="border-t border-border pt-2 flex justify-between items-center">
+                      <span className="font-medium">Meta Diária</span>
+                      <span className="font-display text-xl text-primary">
+                        {goal === 'GANHO' 
+                          ? (config.tdee * (1 + deficitSliderValue / 100)).toFixed(0)
+                          : (config.tdee * (1 - deficitSliderValue / 100)).toFixed(0)
+                        } kcal
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center text-sm">
+                      <span className="text-muted-foreground">Estimativa semanal</span>
+                      <span className={cn(
+                        "font-medium",
+                        goal === 'GANHO' ? 'text-green-500' : 'text-orange-500'
+                      )}>
+                        {goal === 'GANHO' ? '+' : '-'}{((config.tdee * deficitSliderValue / 100 * 7) / 7700).toFixed(2)} kg
+                      </span>
+                    </div>
+                  </div>
+
+                  {deficitSliderValue > 25 && goal === 'CUT' && (
+                    <div className="p-3 rounded-lg bg-orange-500/10 border border-orange-500/30 flex items-start gap-2">
+                      <AlertTriangle className="w-5 h-5 text-orange-500 flex-shrink-0 mt-0.5" />
+                      <p className="text-sm text-orange-600 dark:text-orange-400">
+                        Déficits acima de 25% podem causar perda muscular e fadiga excessiva
+                      </p>
+                    </div>
+                  )}
+
+                  <Button
+                    onClick={async () => {
+                      const actualPercentage = goal === 'GANHO' 
+                        ? -deficitSliderValue / 100 
+                        : deficitSliderValue / 100;
+                      await updateDeficitPercentage(actualPercentage);
+                      toast.success('Déficit atualizado com sucesso!');
+                    }}
+                    variant="outline"
+                    className="w-full"
+                    disabled={
+                      (goal === 'GANHO' && config.deficit_percentage === -deficitSliderValue / 100) ||
+                      (goal !== 'GANHO' && config.deficit_percentage === deficitSliderValue / 100)
+                    }
+                  >
+                    Aplicar Alteração
                   </Button>
-                </Link>
+                </div>
               </div>
             )}
           </CardContent>
