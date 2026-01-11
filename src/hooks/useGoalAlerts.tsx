@@ -2,8 +2,10 @@ import { useMemo } from 'react';
 import { useUserConfiguration } from './useUserConfiguration';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
+import { startOfMonth, subMonths, format, getDate } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
-export type GoalAlertType = 'weight_close' | 'weight_reached' | 'body_fat_close' | 'body_fat_reached' | 'deadline_warning' | 'checkin_reminder';
+export type GoalAlertType = 'weight_close' | 'weight_reached' | 'body_fat_close' | 'body_fat_reached' | 'deadline_warning' | 'checkin_reminder' | 'report_reminder';
 
 export interface GoalAlert {
   id: string;
@@ -12,7 +14,7 @@ export interface GoalAlert {
   message: string;
   progress: number;
   remaining: number;
-  icon: '🎯' | '🏆' | '🔥' | '💪' | '⏰' | '📊';
+  icon: '🎯' | '🏆' | '🔥' | '💪' | '⏰' | '📊' | '📝';
 }
 
 export function useGoalAlerts() {
@@ -42,6 +44,27 @@ export function useGoalAlerts() {
     },
   });
 
+  // Fetch monthly reports to check for pending report
+  const { data: monthlyReports } = useQuery({
+    queryKey: ['monthly-reports-check'],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+
+      const { data, error } = await supabase
+        .from('monthly_reports')
+        .select('report_month')
+        .eq('user_id', user.id);
+
+      if (error) {
+        console.error('Error fetching monthly reports:', error);
+        return [];
+      }
+
+      return data || [];
+    },
+  });
+
   const alerts = useMemo<GoalAlert[]>(() => {
     if (!config) return [];
 
@@ -51,6 +74,28 @@ export function useGoalAlerts() {
     const targetBodyFat = config.target_body_fat;
     const goal = config.goal;
 
+    // Monthly report reminder (first 5 days of month)
+    const today = new Date();
+    const dayOfMonth = getDate(today);
+    if (dayOfMonth <= 5 && monthlyReports) {
+      const lastMonth = startOfMonth(subMonths(today, 1));
+      const lastMonthStr = format(lastMonth, 'yyyy-MM-dd');
+      const hasLastMonthReport = monthlyReports.some(r => r.report_month === lastMonthStr);
+      
+      if (!hasLastMonthReport) {
+        const lastMonthLabel = format(lastMonth, "MMMM", { locale: ptBR });
+        alertList.push({
+          id: 'monthly_report_pending',
+          type: 'report_reminder',
+          title: '📝 Relatório Mensal Disponível',
+          message: `Gere o relatório de ${lastMonthLabel} para ver seu progresso completo`,
+          progress: 0,
+          remaining: 0,
+          icon: '📝',
+        });
+      }
+    }
+
     // Weight goal alerts
     if (targetWeight && currentWeight) {
       const weightDiff = Math.abs(currentWeight - targetWeight);
@@ -58,11 +103,9 @@ export function useGoalAlerts() {
         ? currentWeight - targetWeight 
         : targetWeight - currentWeight;
       
-      // Only show alerts if there was an initial difference > 0
       if (initialDiff > 0) {
         const progress = Math.min(100, Math.max(0, ((initialDiff - weightDiff) / initialDiff) * 100));
 
-        // Goal reached (within 0.5 kg)
         if (weightDiff <= 0.5) {
           alertList.push({
             id: 'weight_reached',
@@ -73,9 +116,7 @@ export function useGoalAlerts() {
             remaining: 0,
             icon: '🏆',
           });
-        }
-        // Close to goal (within 2 kg or 90% progress)
-        else if (weightDiff <= 2 || progress >= 90) {
+        } else if (weightDiff <= 2 || progress >= 90) {
           alertList.push({
             id: 'weight_close',
             type: 'weight_close',
@@ -85,9 +126,7 @@ export function useGoalAlerts() {
             remaining: weightDiff,
             icon: '🎯',
           });
-        }
-        // Good progress (75% or more)
-        else if (progress >= 75) {
+        } else if (progress >= 75) {
           alertList.push({
             id: 'weight_progress',
             type: 'weight_close',
@@ -106,11 +145,9 @@ export function useGoalAlerts() {
       const currentBodyFat = latestEvolution.body_fat_percentage;
       const bodyFatDiff = currentBodyFat - targetBodyFat;
       
-      // Only show alerts for cutting body fat
       if (bodyFatDiff > 0) {
         const progress = Math.min(100, Math.max(0, ((bodyFatDiff) / (currentBodyFat - targetBodyFat + bodyFatDiff)) * 100));
 
-        // Goal reached (within 0.5%)
         if (bodyFatDiff <= 0.5) {
           alertList.push({
             id: 'body_fat_reached',
@@ -121,9 +158,7 @@ export function useGoalAlerts() {
             remaining: 0,
             icon: '🏆',
           });
-        }
-        // Close to goal (within 2%)
-        else if (bodyFatDiff <= 2) {
+        } else if (bodyFatDiff <= 2) {
           alertList.push({
             id: 'body_fat_close',
             type: 'body_fat_close',
@@ -141,16 +176,13 @@ export function useGoalAlerts() {
     const goalDeadline = config.goal_deadline;
     if (goalDeadline && targetWeight && currentWeight) {
       const deadline = new Date(goalDeadline);
-      const today = new Date();
       const daysUntilDeadline = Math.ceil(
         (deadline.getTime() - today.getTime()) / (24 * 60 * 60 * 1000)
       );
       
       const weightDiff = Math.abs(currentWeight - targetWeight);
       
-      // Warning when deadline is close but goal not reached
       if (daysUntilDeadline > 0 && daysUntilDeadline <= 14 && weightDiff > 0.5) {
-        const weeksLeft = Math.ceil(daysUntilDeadline / 7);
         alertList.push({
           id: 'deadline_approaching',
           type: 'deadline_warning',
@@ -162,7 +194,6 @@ export function useGoalAlerts() {
         });
       }
       
-      // Alert when deadline has passed but goal not reached
       if (daysUntilDeadline <= 0 && weightDiff > 0.5) {
         alertList.push({
           id: 'deadline_passed',
@@ -177,7 +208,7 @@ export function useGoalAlerts() {
     }
 
     return alertList;
-  }, [config, latestEvolution]);
+  }, [config, latestEvolution, monthlyReports]);
 
   return {
     alerts,

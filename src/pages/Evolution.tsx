@@ -10,7 +10,8 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { TrendingUp, Plus, Scale, Percent, Activity, ArrowRight } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { TrendingUp, Plus, Scale, Percent, Activity, ArrowRight, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
@@ -19,6 +20,7 @@ import { TDEECalculator } from '@/components/TDEECalculator';
 import { WeightTrendChart } from '@/components/WeightTrendChart';
 import { WeightProjectionChart } from '@/components/WeightProjectionChart';
 import { CheckinHistoryCard } from '@/components/CheckinHistoryCard';
+import { MonthlyReportsSection } from '@/components/MonthlyReportsSection';
 import { useUserConfiguration } from '@/hooks/useUserConfiguration';
 import { toast } from 'sonner';
 
@@ -392,8 +394,25 @@ export default function Evolution() {
         {/* Weight Trend Analysis */}
         <WeightTrendChart records={records.map(r => ({ date: r.date, weight: r.weight }))} />
 
-        {/* Weekly Check-in History */}
-        <CheckinHistoryCard />
+        {/* Tabs for Check-ins and Reports */}
+        <Tabs defaultValue="checkins" className="w-full">
+          <TabsList className="grid w-full grid-cols-2 mb-4">
+            <TabsTrigger value="checkins" className="flex items-center gap-2">
+              <Scale className="h-4 w-4" />
+              Check-ins Semanais
+            </TabsTrigger>
+            <TabsTrigger value="reports" className="flex items-center gap-2">
+              <FileText className="h-4 w-4" />
+              Relatórios Mensais
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="checkins">
+            <CheckinHistoryCard />
+          </TabsContent>
+          <TabsContent value="reports">
+            <MonthlyReportsSection />
+          </TabsContent>
+        </Tabs>
 
         {/* TDEE Calculator */}
         <TDEECalculator 
