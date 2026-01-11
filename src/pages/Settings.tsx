@@ -45,6 +45,7 @@ export default function Settings() {
   const [targetWeight, setTargetWeight] = useState('');
   const [targetBodyFat, setTargetBodyFat] = useState('');
   const [goalDeadline, setGoalDeadline] = useState('');
+  const [autoAdjustDeficit, setAutoAdjustDeficit] = useState(false);
   
   // Thresholds
   const [thresholdCarbsLow, setThresholdCarbsLow] = useState('0.90');
@@ -82,6 +83,7 @@ export default function Settings() {
       setTargetWeight(config.target_weight?.toString() || '');
       setTargetBodyFat(config.target_body_fat?.toString() || '');
       setGoalDeadline(config.goal_deadline || '');
+      setAutoAdjustDeficit(config.auto_adjust_deficit || false);
       // Set deficit slider value (convert to positive percentage for display)
       const displayDeficit = config.deficit_percentage < 0 
         ? Math.abs(config.deficit_percentage * 100) 
@@ -123,6 +125,7 @@ export default function Settings() {
       target_weight: targetWeight ? parseFloat(targetWeight) : null,
       target_body_fat: targetBodyFat ? parseFloat(targetBodyFat) : null,
       goal_deadline: goalDeadline || null,
+      auto_adjust_deficit: autoAdjustDeficit,
     });
     setSaving(false);
     setSaved(true);
@@ -415,6 +418,24 @@ export default function Settings() {
                 })()}
               </div>
             )}
+
+            {/* Auto-adjust deficit toggle */}
+            <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50 border">
+              <div className="space-y-0.5">
+                <Label htmlFor="autoAdjust" className="font-medium flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-primary" />
+                  Ajuste automático de déficit
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Quando o ritmo estiver abaixo do esperado nos check-ins semanais, ajustar automaticamente o déficit
+                </p>
+              </div>
+              <Switch
+                id="autoAdjust"
+                checked={autoAdjustDeficit}
+                onCheckedChange={setAutoAdjustDeficit}
+              />
+            </div>
           </CardContent>
         </Card>
 

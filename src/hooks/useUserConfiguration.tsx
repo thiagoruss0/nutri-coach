@@ -51,6 +51,8 @@ export interface UserConfiguration {
   height: number;
   // Onboarding
   onboarding_completed: boolean;
+  // Weekly checkin auto-adjust
+  auto_adjust_deficit: boolean;
 }
 
 export interface PhasePreset {
@@ -126,6 +128,8 @@ const defaultConfig: Omit<UserConfiguration, 'id' | 'user_id'> = {
   height: 175,
   // Onboarding
   onboarding_completed: false,
+  // Weekly checkin auto-adjust
+  auto_adjust_deficit: false,
 };
 
 export function useUserConfiguration() {
