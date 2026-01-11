@@ -116,6 +116,117 @@ export type Database = {
         }
         Relationships: []
       }
+      foods: {
+        Row: {
+          calories: number
+          carbs_grams: number
+          category: string | null
+          created_at: string | null
+          fat_grams: number
+          fiber_grams: number | null
+          id: string
+          name: string
+          protein_grams: number
+          serving_description: string | null
+          serving_size: number
+          serving_unit: string | null
+          sodium_mg: number | null
+          source: string | null
+          user_id: string | null
+        }
+        Insert: {
+          calories?: number
+          carbs_grams?: number
+          category?: string | null
+          created_at?: string | null
+          fat_grams?: number
+          fiber_grams?: number | null
+          id?: string
+          name: string
+          protein_grams?: number
+          serving_description?: string | null
+          serving_size?: number
+          serving_unit?: string | null
+          sodium_mg?: number | null
+          source?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          calories?: number
+          carbs_grams?: number
+          category?: string | null
+          created_at?: string | null
+          fat_grams?: number
+          fiber_grams?: number | null
+          id?: string
+          name?: string
+          protein_grams?: number
+          serving_description?: string | null
+          serving_size?: number
+          serving_unit?: string | null
+          sodium_mg?: number | null
+          source?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      meal_food_items: {
+        Row: {
+          calories: number
+          carbs_grams: number
+          consumed_meal_id: string
+          created_at: string | null
+          fat_grams: number
+          food_id: string | null
+          food_name: string
+          id: string
+          protein_grams: number
+          quantity: number
+          serving_size: number
+        }
+        Insert: {
+          calories: number
+          carbs_grams: number
+          consumed_meal_id: string
+          created_at?: string | null
+          fat_grams: number
+          food_id?: string | null
+          food_name: string
+          id?: string
+          protein_grams: number
+          quantity?: number
+          serving_size: number
+        }
+        Update: {
+          calories?: number
+          carbs_grams?: number
+          consumed_meal_id?: string
+          created_at?: string | null
+          fat_grams?: number
+          food_id?: string | null
+          food_name?: string
+          id?: string
+          protein_grams?: number
+          quantity?: number
+          serving_size?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meal_food_items_consumed_meal_id_fkey"
+            columns: ["consumed_meal_id"]
+            isOneToOne: false
+            referencedRelation: "consumed_meals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meal_food_items_food_id_fkey"
+            columns: ["food_id"]
+            isOneToOne: false
+            referencedRelation: "foods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
