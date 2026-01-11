@@ -97,47 +97,54 @@ export function FoodSearchDialog({
             </div>
 
             {/* Results List */}
-            <ScrollArea className="flex-1 min-h-0 max-h-[50vh]">
-              {query.length < 2 ? (
-                <div className="py-8 text-center text-muted-foreground text-sm">
-                  Digite pelo menos 2 caracteres para buscar
-                </div>
-              ) : foods.length === 0 && !loading ? (
-                <div className="py-8 text-center text-muted-foreground text-sm">
-                  Nenhum alimento encontrado
-                </div>
-              ) : (
-                <div className="space-y-2 pr-4">
-                  {foods.map((food) => (
-                    <button
-                      key={food.id}
-                      onClick={() => handleSelectFood(food)}
-                      className="w-full text-left p-3 rounded-lg border border-border hover:bg-accent transition-colors"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-sm truncate">{food.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {food.serving_description || `${food.serving_size}${food.serving_unit}`}
-                          </p>
-                        </div>
-                        {food.category && (
-                          <Badge variant="secondary" className="text-xs shrink-0">
-                            {food.category}
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex gap-3 mt-2 text-xs text-muted-foreground">
-                        <span>{food.calories} kcal</span>
-                        <span>{food.protein_grams}g P</span>
-                        <span>{food.carbs_grams}g C</span>
-                        <span>{food.fat_grams}g G</span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
+            <div className="flex flex-col min-h-0 flex-1">
+              {query.length >= 2 && foods.length > 0 && (
+                <p className="text-xs text-muted-foreground mb-2">
+                  {foods.length} resultado{foods.length !== 1 ? 's' : ''} encontrado{foods.length !== 1 ? 's' : ''}
+                </p>
               )}
-            </ScrollArea>
+              <ScrollArea className="h-[350px] border rounded-md">
+                {query.length < 2 ? (
+                  <div className="py-8 text-center text-muted-foreground text-sm">
+                    Digite pelo menos 2 caracteres para buscar
+                  </div>
+                ) : foods.length === 0 && !loading ? (
+                  <div className="py-8 text-center text-muted-foreground text-sm">
+                    Nenhum alimento encontrado
+                  </div>
+                ) : (
+                  <div className="space-y-2 p-2">
+                    {foods.map((food) => (
+                      <button
+                        key={food.id}
+                        onClick={() => handleSelectFood(food)}
+                        className="w-full text-left p-3 rounded-lg border border-border hover:bg-accent transition-colors"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-sm truncate">{food.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {food.serving_description || `${food.serving_size}${food.serving_unit}`}
+                            </p>
+                          </div>
+                          {food.category && (
+                            <Badge variant="secondary" className="text-xs shrink-0">
+                              {food.category}
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex gap-3 mt-2 text-xs text-muted-foreground">
+                          <span>{food.calories} kcal</span>
+                          <span>{food.protein_grams}g P</span>
+                          <span>{food.carbs_grams}g C</span>
+                          <span>{food.fat_grams}g G</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </ScrollArea>
+            </div>
           </>
         ) : (
           <>
