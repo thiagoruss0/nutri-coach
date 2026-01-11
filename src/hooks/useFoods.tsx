@@ -63,20 +63,34 @@ export function useFoods() {
     setError(null);
 
     try {
-      const { data, error: searchError } = await supabase
+      // Build query to get public foods (user_id is null) and user's custom foods
+      let queryBuilder = supabase
         .from('foods')
         .select('*')
-        .or(`user_id.is.null${user ? `,user_id.eq.${user.id}` : ''}`)
         .ilike('name', `%${query}%`)
         .order('name')
         .limit(20);
 
-      if (searchError) throw searchError;
+      // Filter: public foods OR user's own foods
+      if (user) {
+        queryBuilder = queryBuilder.or(`user_id.is.null,user_id.eq.${user.id}`);
+      } else {
+        queryBuilder = queryBuilder.is('user_id', null);
+      }
 
+      const { data, error: searchError } = await queryBuilder;
+
+      if (searchError) {
+        console.error('Food search error:', searchError);
+        throw searchError;
+      }
+
+      console.log(`Food search for "${query}": ${data?.length || 0} results`);
       const results = (data || []) as Food[];
       setFoods(results);
       return results;
     } catch (err: any) {
+      console.error('Food search failed:', err);
       setError(err.message);
       return [];
     } finally {
