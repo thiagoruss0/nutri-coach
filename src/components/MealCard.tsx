@@ -85,7 +85,7 @@ export function MealCard({ mealType, consumed, planned, onSave }: MealCardProps)
     setManualDialogOpen(false);
   };
 
-  const handleAddFood = async (food: Food, quantity: number) => {
+  const handleAddFood = async (food: Food, quantity: number): Promise<void> => {
     // First ensure we have a consumed meal record
     if (!consumed) {
       // Create an empty consumed meal first

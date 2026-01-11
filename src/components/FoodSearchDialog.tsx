@@ -15,7 +15,7 @@ import { useFoods, Food, calcPercentVD } from '@/hooks/useFoods';
 interface FoodSearchDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSelectFood: (food: Food, quantity: number) => void;
+  onSelectFood: (food: Food, quantity: number) => Promise<void> | void;
   mealLabel?: string;
 }
 
@@ -29,6 +29,7 @@ export function FoodSearchDialog({
   const [query, setQuery] = useState('');
   const [selectedFood, setSelectedFood] = useState<Food | null>(null);
   const [quantity, setQuantity] = useState(1);
+  const [isAdding, setIsAdding] = useState(false);
 
   // Debounced search
   useEffect(() => {
@@ -45,15 +46,20 @@ export function FoodSearchDialog({
     setQuantity(1);
   }, []);
 
-  const handleConfirmAdd = useCallback(() => {
-    if (selectedFood) {
-      onSelectFood(selectedFood, quantity);
-      setSelectedFood(null);
-      setQuery('');
-      setQuantity(1);
-      onOpenChange(false);
+  const handleConfirmAdd = useCallback(async () => {
+    if (selectedFood && !isAdding) {
+      setIsAdding(true);
+      try {
+        await onSelectFood(selectedFood, quantity);
+        setSelectedFood(null);
+        setQuery('');
+        setQuantity(1);
+        onOpenChange(false);
+      } finally {
+        setIsAdding(false);
+      }
     }
-  }, [selectedFood, quantity, onSelectFood, onOpenChange]);
+  }, [selectedFood, quantity, onSelectFood, onOpenChange, isAdding]);
 
   const handleClose = () => {
     setSelectedFood(null);
@@ -253,9 +259,14 @@ export function FoodSearchDialog({
                 <Button
                   className="flex-1"
                   onClick={handleConfirmAdd}
+                  disabled={isAdding}
                 >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Adicionar
+                  {isAdding ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <Plus className="h-4 w-4 mr-2" />
+                  )}
+                  {isAdding ? 'Adicionando...' : 'Adicionar'}
                 </Button>
               </div>
             </div>
