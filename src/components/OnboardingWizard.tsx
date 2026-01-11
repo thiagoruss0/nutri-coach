@@ -8,7 +8,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import { useUserConfiguration, Phase, PHASE_PRESETS } from '@/hooks/useUserConfiguration';
 import { ACTIVITY_LEVELS } from '@/components/TDEECalculator';
-import { Target, Flame, Scale, Activity, Zap, ArrowLeft, ArrowRight, Sparkles, User, AlertCircle, TrendingDown, TrendingUp, Calendar, Percent } from 'lucide-react';
+import { Target, Flame, Scale, Activity, Zap, ArrowLeft, ArrowRight, Sparkles, User, AlertCircle, TrendingDown, TrendingUp, Calendar, Percent, Clock, CheckCircle, AlertTriangle, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
 // Validation constants
@@ -26,6 +26,7 @@ interface ValidationErrors {
   weight?: string;
   targetWeight?: string;
   targetBodyFat?: string;
+  goalDeadline?: string;
 }
 
 interface OnboardingWizardProps {
@@ -47,6 +48,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
   const [deficitPercentage, setDeficitPercentage] = useState(20); // Default 20% deficit
   const [targetWeight, setTargetWeight] = useState(config?.target_weight?.toString() || '');
   const [targetBodyFat, setTargetBodyFat] = useState(config?.target_body_fat?.toString() || '');
+  const [goalDeadline, setGoalDeadline] = useState(config?.goal_deadline || '');
   const [errors, setErrors] = useState<ValidationErrors>({});
 
   const totalSteps = 5;
@@ -140,6 +142,51 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
     return Math.ceil(weightDiff / weeklyChange);
   }, [weight, targetWeight, weeklyWeightChange]);
 
+  // Calculate deadline feasibility
+  const deadlineFeasibility = useMemo(() => {
+    if (!goalDeadline || !estimatedWeeksToGoal) return null;
+    
+    const deadlineDate = new Date(goalDeadline);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    const diffTime = deadlineDate.getTime() - today.getTime();
+    const weeksUntilDeadline = Math.ceil(diffTime / (7 * 24 * 60 * 60 * 1000));
+    
+    let status: 'on_track' | 'tight' | 'insufficient';
+    if (weeksUntilDeadline >= estimatedWeeksToGoal * 1.1) {
+      status = 'on_track';
+    } else if (weeksUntilDeadline >= estimatedWeeksToGoal) {
+      status = 'tight';
+    } else {
+      status = 'insufficient';
+    }
+    
+    return {
+      feasible: weeksUntilDeadline >= estimatedWeeksToGoal,
+      weeksUntilDeadline,
+      estimatedWeeks: estimatedWeeksToGoal,
+      weeksDifference: weeksUntilDeadline - estimatedWeeksToGoal,
+      status,
+    };
+  }, [goalDeadline, estimatedWeeksToGoal]);
+
+  // Validate goal deadline
+  const validateGoalDeadline = (): boolean => {
+    if (!goalDeadline) return true; // Optional
+    
+    const deadline = new Date(goalDeadline);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    if (deadline < today) {
+      setErrors(prev => ({ ...prev, goalDeadline: 'A data limite deve ser no futuro' }));
+      return false;
+    }
+    
+    return true;
+  };
+
   // Validate target weight
   const validateTargetWeight = (): boolean => {
     const newErrors: ValidationErrors = {};
@@ -204,6 +251,9 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
       if (targetBodyFat && !validateTargetBodyFat()) {
         return;
       }
+      if (goalDeadline && !validateGoalDeadline()) {
+        return;
+      }
     }
     
     setSaving(true);
@@ -228,6 +278,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
         onboarding_completed: true,
         target_weight: targetWeight ? parseFloat(targetWeight) : null,
         target_body_fat: targetBodyFat ? parseFloat(targetBodyFat) : null,
+        goal_deadline: goalDeadline || null,
       });
       
       toast.success('Configuração inicial concluída!');
@@ -678,6 +729,82 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
                   )}
                 </div>
               )}
+
+              {/* Goal Deadline Section */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <Clock className="w-4 h-4" />
+                  <span className="text-sm font-medium">Data Limite (opcional)</span>
+                </div>
+                
+                <Input
+                  type="date"
+                  value={goalDeadline}
+                  onChange={(e) => {
+                    setGoalDeadline(e.target.value);
+                    setErrors(prev => ({ ...prev, goalDeadline: undefined }));
+                  }}
+                  min={new Date().toISOString().split('T')[0]}
+                  className={cn(
+                    "max-w-xs mx-auto text-center",
+                    errors.goalDeadline && "border-destructive focus-visible:ring-destructive"
+                  )}
+                />
+                {errors.goalDeadline && (
+                  <div className="flex items-center justify-center gap-1 text-destructive text-sm">
+                    <AlertCircle className="w-4 h-4" />
+                    <span>{errors.goalDeadline}</span>
+                  </div>
+                )}
+
+                {/* Deadline Feasibility Analysis */}
+                {deadlineFeasibility && targetWeight && goal !== 'MANTER' && (
+                  <div className={cn(
+                    "p-4 rounded-lg space-y-2 border",
+                    deadlineFeasibility.status === 'on_track' && "bg-success/10 border-success/30",
+                    deadlineFeasibility.status === 'tight' && "bg-warning/10 border-warning/30",
+                    deadlineFeasibility.status === 'insufficient' && "bg-destructive/10 border-destructive/30"
+                  )}>
+                    <div className="flex items-center gap-2">
+                      {deadlineFeasibility.status === 'on_track' && (
+                        <>
+                          <CheckCircle className="w-5 h-5 text-success" />
+                          <span className="font-medium text-success">Ritmo adequado!</span>
+                        </>
+                      )}
+                      {deadlineFeasibility.status === 'tight' && (
+                        <>
+                          <AlertTriangle className="w-5 h-5 text-warning" />
+                          <span className="font-medium text-warning">Ritmo apertado</span>
+                        </>
+                      )}
+                      {deadlineFeasibility.status === 'insufficient' && (
+                        <>
+                          <XCircle className="w-5 h-5 text-destructive" />
+                          <span className="font-medium text-destructive">Ritmo insuficiente</span>
+                        </>
+                      )}
+                    </div>
+                    
+                    <div className="text-sm space-y-1 text-muted-foreground">
+                      <div className="flex justify-between">
+                        <span>Tempo até prazo:</span>
+                        <span className="font-medium text-foreground">{deadlineFeasibility.weeksUntilDeadline} semanas</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Tempo necessário:</span>
+                        <span className="font-medium text-foreground">~{deadlineFeasibility.estimatedWeeks} semanas</span>
+                      </div>
+                    </div>
+                    
+                    {deadlineFeasibility.status === 'insufficient' && (
+                      <p className="text-xs text-muted-foreground pt-2">
+                        💡 Considere estender o prazo ou aumentar o {goal === 'CUT' ? 'déficit' : 'superávit'} no passo anterior
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* Info message */}
               <div className="text-center text-sm text-muted-foreground">

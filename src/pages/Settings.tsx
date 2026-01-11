@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Slider } from '@/components/ui/slider';
-import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download, Zap, Calculator, AlertTriangle, User, RotateCcw } from 'lucide-react';
+import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download, Zap, Calculator, AlertTriangle, User, RotateCcw, Percent, Clock, CheckCircle, XCircle, TrendingDown, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Link, useNavigate } from 'react-router-dom';
 import { ExportDataDialog } from '@/components/ExportDataDialog';
@@ -40,6 +40,11 @@ export default function Settings() {
   const [fatPerKg, setFatPerKg] = useState('');
   const [trainingDays, setTrainingDays] = useState<number[]>([1, 3, 5]);
   const [supperEnabled, setSupperEnabled] = useState(false);
+  
+  // Goals
+  const [targetWeight, setTargetWeight] = useState('');
+  const [targetBodyFat, setTargetBodyFat] = useState('');
+  const [goalDeadline, setGoalDeadline] = useState('');
   
   // Thresholds
   const [thresholdCarbsLow, setThresholdCarbsLow] = useState('0.90');
@@ -73,6 +78,10 @@ export default function Settings() {
       setThresholdProteinLow(config.threshold_protein_low?.toString() || '0.95');
       setThresholdCaloriesLow(config.threshold_calories_low?.toString() || '0.90');
       setThresholdCaloriesHigh(config.threshold_calories_high?.toString() || '1.10');
+      // Goals
+      setTargetWeight(config.target_weight?.toString() || '');
+      setTargetBodyFat(config.target_body_fat?.toString() || '');
+      setGoalDeadline(config.goal_deadline || '');
       // Set deficit slider value (convert to positive percentage for display)
       const displayDeficit = config.deficit_percentage < 0 
         ? Math.abs(config.deficit_percentage * 100) 
@@ -111,6 +120,9 @@ export default function Settings() {
       threshold_protein_low: parseFloat(thresholdProteinLow) || 0.95,
       threshold_calories_low: parseFloat(thresholdCaloriesLow) || 0.90,
       threshold_calories_high: parseFloat(thresholdCaloriesHigh) || 1.10,
+      target_weight: targetWeight ? parseFloat(targetWeight) : null,
+      target_body_fat: targetBodyFat ? parseFloat(targetBodyFat) : null,
+      goal_deadline: goalDeadline || null,
     });
     setSaving(false);
     setSaved(true);
@@ -230,6 +242,179 @@ export default function Settings() {
                 className="max-w-xs"
               />
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Body Composition Goals */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 font-display text-2xl">
+              <Target className="w-5 h-5 text-accent" />
+              Metas de Composição Corporal
+            </CardTitle>
+            <CardDescription>
+              Defina suas metas de peso e gordura corporal para acompanhar seu progresso
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="grid gap-6 sm:grid-cols-3">
+              <div className="space-y-2">
+                <Label htmlFor="targetWeight">Meta de Peso (kg)</Label>
+                <Input
+                  id="targetWeight"
+                  type="number"
+                  step="0.1"
+                  value={targetWeight}
+                  onChange={(e) => setTargetWeight(e.target.value)}
+                  placeholder={goal === 'CUT' ? 'Ex: 70' : goal === 'GANHO' ? 'Ex: 80' : 'Ex: 75'}
+                />
+                {targetWeight && (
+                  <p className="text-xs text-muted-foreground">
+                    {goal === 'CUT' && parseFloat(targetWeight) < parseFloat(weight) && (
+                      <span className="flex items-center gap-1 text-orange-500">
+                        <TrendingDown className="w-3 h-3" />
+                        -{(parseFloat(weight) - parseFloat(targetWeight)).toFixed(1)} kg
+                      </span>
+                    )}
+                    {goal === 'GANHO' && parseFloat(targetWeight) > parseFloat(weight) && (
+                      <span className="flex items-center gap-1 text-green-500">
+                        <TrendingUp className="w-3 h-3" />
+                        +{(parseFloat(targetWeight) - parseFloat(weight)).toFixed(1)} kg
+                      </span>
+                    )}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="targetBodyFat" className="flex items-center gap-1">
+                  <Percent className="w-3 h-3" />
+                  Meta de Gordura Corporal
+                </Label>
+                <Input
+                  id="targetBodyFat"
+                  type="number"
+                  step="0.1"
+                  value={targetBodyFat}
+                  onChange={(e) => setTargetBodyFat(e.target.value)}
+                  placeholder="Ex: 12"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Faça bioimpedâncias para acompanhar
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="goalDeadline" className="flex items-center gap-1">
+                  <Clock className="w-3 h-3" />
+                  Data Limite
+                </Label>
+                <Input
+                  id="goalDeadline"
+                  type="date"
+                  value={goalDeadline}
+                  onChange={(e) => setGoalDeadline(e.target.value)}
+                  min={new Date().toISOString().split('T')[0]}
+                />
+                {goalDeadline && (
+                  <p className="text-xs text-muted-foreground">
+                    {(() => {
+                      const deadline = new Date(goalDeadline);
+                      const today = new Date();
+                      const weeks = Math.ceil((deadline.getTime() - today.getTime()) / (7 * 24 * 60 * 60 * 1000));
+                      return weeks > 0 ? `${weeks} semanas restantes` : 'Prazo expirado';
+                    })()}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Pace Analysis */}
+            {targetWeight && goal !== 'MANTER' && config?.tdee && config?.deficit_percentage !== undefined && (
+              <div className="p-4 rounded-lg bg-muted/50 space-y-4">
+                <div className="flex items-center gap-2 font-medium">
+                  <Calculator className="w-4 h-4" />
+                  <span>Análise de Ritmo</span>
+                </div>
+                
+                {(() => {
+                  const currentWeightNum = parseFloat(weight);
+                  const targetWeightNum = parseFloat(targetWeight);
+                  const weightDiff = Math.abs(currentWeightNum - targetWeightNum);
+                  
+                  // Calculate weekly change based on deficit
+                  const dailyDeficit = config.tdee * Math.abs(config.deficit_percentage);
+                  const weeklyChange = (dailyDeficit * 7) / 7700; // 7700 kcal ≈ 1kg
+                  const weeksRequired = Math.ceil(weightDiff / weeklyChange);
+                  
+                  let weeksAvailable = null;
+                  let paceStatus: 'on_track' | 'tight' | 'insufficient' | 'no_deadline' = 'no_deadline';
+                  
+                  if (goalDeadline) {
+                    const deadline = new Date(goalDeadline);
+                    const today = new Date();
+                    weeksAvailable = Math.ceil((deadline.getTime() - today.getTime()) / (7 * 24 * 60 * 60 * 1000));
+                    
+                    if (weeksAvailable >= weeksRequired * 1.1) {
+                      paceStatus = 'on_track';
+                    } else if (weeksAvailable >= weeksRequired) {
+                      paceStatus = 'tight';
+                    } else {
+                      paceStatus = 'insufficient';
+                    }
+                  }
+                  
+                  return (
+                    <>
+                      <div className="grid gap-2 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Peso atual → Meta:</span>
+                          <span className="font-medium">{currentWeightNum} kg → {targetWeightNum} kg ({goal === 'CUT' ? '-' : '+'}{weightDiff.toFixed(1)} kg)</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Ritmo atual:</span>
+                          <span className={cn("font-medium", goal === 'CUT' ? 'text-orange-500' : 'text-green-500')}>
+                            {goal === 'CUT' ? '-' : '+'}{weeklyChange.toFixed(2)} kg/semana
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Tempo necessário:</span>
+                          <span className="font-medium">~{weeksRequired} semanas ({(weeksRequired / 4).toFixed(1)} meses)</span>
+                        </div>
+                        {weeksAvailable !== null && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Tempo até prazo:</span>
+                            <span className="font-medium">{weeksAvailable} semanas</span>
+                          </div>
+                        )}
+                      </div>
+                      
+                      {paceStatus !== 'no_deadline' && (
+                        <div className={cn(
+                          "flex items-center gap-2 p-3 rounded-lg",
+                          paceStatus === 'on_track' && "bg-success/10 text-success",
+                          paceStatus === 'tight' && "bg-warning/10 text-warning",
+                          paceStatus === 'insufficient' && "bg-destructive/10 text-destructive"
+                        )}>
+                          {paceStatus === 'on_track' && <CheckCircle className="w-5 h-5" />}
+                          {paceStatus === 'tight' && <AlertTriangle className="w-5 h-5" />}
+                          {paceStatus === 'insufficient' && <XCircle className="w-5 h-5" />}
+                          <span className="font-medium">
+                            {paceStatus === 'on_track' && 'Ritmo adequado para atingir a meta!'}
+                            {paceStatus === 'tight' && 'Ritmo apertado - considere ajustar o déficit'}
+                            {paceStatus === 'insufficient' && 'Ritmo insuficiente - aumente o déficit ou estenda o prazo'}
+                          </span>
+                        </div>
+                      )}
+                      
+                      {paceStatus === 'no_deadline' && (
+                        <p className="text-xs text-muted-foreground">
+                          💡 Defina uma data limite para análise de viabilidade
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+            )}
           </CardContent>
         </Card>
 
