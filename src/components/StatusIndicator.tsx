@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import { Check, AlertTriangle, X } from 'lucide-react';
+import { Check, AlertTriangle, X, Trophy } from 'lucide-react';
 import { AlertLevel } from '@/hooks/useAlerts';
 
 interface StatusIndicatorProps {
@@ -36,6 +36,13 @@ const LEVEL_CONFIG: Record<AlertLevel, {
     bgClass: 'bg-destructive/10',
     textClass: 'text-destructive',
     borderClass: 'border-destructive/30',
+  },
+  success: {
+    icon: Trophy,
+    label: 'Sucesso',
+    bgClass: 'bg-success/10',
+    textClass: 'text-success',
+    borderClass: 'border-success/30',
   },
 };
 
@@ -93,7 +100,7 @@ export function TrafficLight({ level, size = 'md' }: TrafficLightProps) {
       <div className={cn(
         LIGHT_SIZE[size],
         'rounded-full transition-colors',
-        level === 'ok' ? 'bg-success' : 'bg-muted'
+        (level === 'ok' || level === 'success') ? 'bg-success' : 'bg-muted'
       )} />
     </div>
   );
