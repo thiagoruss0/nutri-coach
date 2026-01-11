@@ -71,9 +71,10 @@ export function MealCard({ mealType, consumed, planned, onSave }: MealCardProps)
   // Refetch items when consumed meal changes
   useEffect(() => {
     if (consumed?.id) {
+      console.log('[MealCard] Refetching items for consumed meal:', consumed.id);
       refetch();
     }
-  }, [consumed?.id]);
+  }, [consumed?.id, refetch]);
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();

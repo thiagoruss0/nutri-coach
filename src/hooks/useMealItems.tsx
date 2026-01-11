@@ -32,10 +32,12 @@ export function useMealItems(consumedMealId: string | null) {
 
   const fetchItems = useCallback(async () => {
     if (!consumedMealId || !user) {
+      console.log('[useMealItems] Skipping fetch - no meal id or user:', { consumedMealId, userId: user?.id });
       setItems([]);
       return;
     }
 
+    console.log('[useMealItems] Fetching items for meal:', consumedMealId);
     setLoading(true);
     try {
       const { data, error: fetchError } = await supabase
@@ -45,8 +47,10 @@ export function useMealItems(consumedMealId: string | null) {
         .order('created_at', { ascending: true });
 
       if (fetchError) throw fetchError;
+      console.log('[useMealItems] Fetched items:', data?.length || 0);
       setItems((data || []) as MealFoodItem[]);
     } catch (err: any) {
+      console.error('[useMealItems] Error fetching:', err.message);
       setError(err.message);
     } finally {
       setLoading(false);
