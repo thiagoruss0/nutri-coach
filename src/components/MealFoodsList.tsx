@@ -74,7 +74,7 @@ export function MealFoodsList({
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium truncate">{item.food_name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {Math.round(item.serving_size * item.quantity)}g
+                  {Math.round(item.serving_size)}g
                   <span className="mx-1">•</span>
                   {item.calories}kcal
                   <span className="mx-1">•</span>
