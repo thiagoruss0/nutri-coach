@@ -4,11 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Calculator, Flame, Activity, Info, TrendingDown, TrendingUp, Minus } from 'lucide-react';
+import { Calculator, Flame, Activity, Info, TrendingDown, TrendingUp, Minus, Check, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUserConfiguration } from '@/hooks/useUserConfiguration';
+import { toast } from 'sonner';
 
-type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
+export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
 type Gender = 'male' | 'female';
 
 interface ActivityOption {
@@ -18,7 +19,7 @@ interface ActivityOption {
   multiplier: number;
 }
 
-const ACTIVITY_LEVELS: ActivityOption[] = [
+export const ACTIVITY_LEVELS: ActivityOption[] = [
   { value: 'sedentary', label: 'Sedentário', description: 'Pouco ou nenhum exercício, trabalho de escritório', multiplier: 1.2 },
   { value: 'light', label: 'Levemente Ativo', description: '1-3 dias/semana de exercício leve', multiplier: 1.375 },
   { value: 'moderate', label: 'Moderadamente Ativo', description: '3-5 dias/semana de exercício moderado', multiplier: 1.55 },
@@ -39,12 +40,16 @@ export function TDEECalculator({
   bodyFatPercentage,
   skeletalMuscleMass 
 }: TDEECalculatorProps) {
-  const { config, dailyTargets } = useUserConfiguration();
-  const [activityLevel, setActivityLevel] = useState<ActivityLevel>('moderate');
+  const { config, dailyTargets, saveTDEE } = useUserConfiguration();
+  const [activityLevel, setActivityLevel] = useState<ActivityLevel>(
+    (config?.activity_level as ActivityLevel) || 'moderate'
+  );
   const [gender, setGender] = useState<Gender>('male');
   const [age, setAge] = useState('30');
   const [height, setHeight] = useState('175');
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   // Calculate BMR using different formulas
   const bmrCalculations = useMemo(() => {
@@ -130,6 +135,28 @@ export function TDEECalculator({
       phase,
     };
   }, [tdee, config]);
+
+  const handleApplySuggestion = async () => {
+    if (!suggestedTargets) return;
+    
+    setSaving(true);
+    try {
+      await saveTDEE(tdee, activityLevel, selectedBMR.source);
+      setSaved(true);
+      toast.success('TDEE aplicado com sucesso!', {
+        description: `Meta de ${suggestedTargets.calories.toFixed(0)} kcal/dia configurada.`,
+      });
+      setTimeout(() => setSaved(false), 3000);
+    } catch (error) {
+      toast.error('Erro ao salvar TDEE');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const isAlreadyApplied = config?.use_tdee_based_targets && 
+    config?.tdee === Math.round(tdee) && 
+    config?.activity_level === activityLevel;
 
   return (
     <Card>
@@ -310,9 +337,33 @@ export function TDEECalculator({
                 <span className="text-sm font-medium">Sugestão para {suggestedTargets.phase}</span>
               </div>
               <p className="font-display text-2xl">{suggestedTargets.calories.toFixed(0)} kcal/dia</p>
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-1 mb-3">
                 {suggestedTargets.description}
               </p>
+              <Button
+                onClick={handleApplySuggestion}
+                disabled={saving || isAlreadyApplied}
+                className={cn(
+                  'w-full',
+                  saved || isAlreadyApplied 
+                    ? 'bg-success hover:bg-success text-white' 
+                    : 'gradient-primary text-white'
+                )}
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Aplicando...
+                  </>
+                ) : saved || isAlreadyApplied ? (
+                  <>
+                    <Check className="w-4 h-4 mr-2" />
+                    Aplicado!
+                  </>
+                ) : (
+                  'Aplicar Sugestão'
+                )}
+              </Button>
             </div>
           )}
         </div>

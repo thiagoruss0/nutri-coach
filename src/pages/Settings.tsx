@@ -7,10 +7,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download } from 'lucide-react';
+import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download, Zap, Calculator } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import { ExportDataDialog } from '@/components/ExportDataDialog';
+import { ACTIVITY_LEVELS } from '@/components/TDEECalculator';
 
 const WEEKDAYS = [
   { value: 0, label: 'Dom' },
@@ -302,6 +303,104 @@ export default function Settings() {
                 </span>
               </p>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* TDEE Calculation Method */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 font-display text-2xl">
+              <Zap className="w-5 h-5 text-accent" />
+              Método de Cálculo Calórico
+            </CardTitle>
+            <CardDescription>
+              Escolha como suas metas calóricas são calculadas
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <button
+                onClick={() => config && updateConfig({ use_tdee_based_targets: false })}
+                className={cn(
+                  'p-4 rounded-xl border-2 text-left transition-all',
+                  !config?.use_tdee_based_targets
+                    ? 'border-primary bg-primary/10'
+                    : 'border-muted hover:border-primary/50'
+                )}
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <Utensils className="w-5 h-5" />
+                  <span className="font-display text-lg">Por Macros (g/kg)</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Calorias calculadas a partir dos macros definidos por kg de peso corporal
+                </p>
+              </button>
+              <button
+                onClick={() => {
+                  if (config?.tdee) {
+                    updateConfig({ use_tdee_based_targets: true });
+                  }
+                }}
+                disabled={!config?.tdee}
+                className={cn(
+                  'p-4 rounded-xl border-2 text-left transition-all',
+                  config?.use_tdee_based_targets
+                    ? 'border-accent bg-accent/10'
+                    : 'border-muted hover:border-accent/50',
+                  !config?.tdee && 'opacity-50 cursor-not-allowed'
+                )}
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <Calculator className="w-5 h-5" />
+                  <span className="font-display text-lg">Baseado em TDEE</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {config?.tdee 
+                    ? 'Déficit/superávit calculado sobre seu gasto energético real'
+                    : 'Configure seu TDEE na página de Bioimpedância primeiro'
+                  }
+                </p>
+              </button>
+            </div>
+
+            {config?.use_tdee_based_targets && config?.tdee && (
+              <div className="p-4 rounded-lg bg-muted/50 space-y-2">
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-muted-foreground">TDEE Atual:</span>
+                    <span className="font-display text-lg ml-2">{config.tdee.toFixed(0)} kcal</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Nível de Atividade:</span>
+                    <span className="font-medium ml-2">
+                      {ACTIVITY_LEVELS.find(l => l.value === config.activity_level)?.label || config.activity_level}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Fonte BMR:</span>
+                    <span className="font-medium ml-2">{config.bmr_source || 'N/A'}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Déficit/Superávit:</span>
+                    <span className="font-medium ml-2">
+                      {config.deficit_percentage > 0 
+                        ? `-${(config.deficit_percentage * 100).toFixed(0)}%` 
+                        : config.deficit_percentage < 0 
+                        ? `+${Math.abs(config.deficit_percentage * 100).toFixed(0)}%`
+                        : '0%'
+                      }
+                    </span>
+                  </div>
+                </div>
+                <Link to="/bioimpedance">
+                  <Button variant="outline" size="sm" className="mt-2">
+                    <Calculator className="w-4 h-4 mr-2" />
+                    Recalcular TDEE
+                  </Button>
+                </Link>
+              </div>
+            )}
           </CardContent>
         </Card>
 

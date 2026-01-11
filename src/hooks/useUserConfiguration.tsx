@@ -39,6 +39,12 @@ export interface UserConfiguration {
   target_weight: number | null;
   target_body_fat: number | null;
   goal_deadline: string | null;
+  // TDEE-based fields
+  tdee: number | null;
+  activity_level: string;
+  bmr_source: string | null;
+  deficit_percentage: number;
+  use_tdee_based_targets: boolean;
 }
 
 export interface PhasePreset {
@@ -102,6 +108,12 @@ const defaultConfig: Omit<UserConfiguration, 'id' | 'user_id'> = {
   target_weight: null,
   target_body_fat: null,
   goal_deadline: null,
+  // TDEE-based fields
+  tdee: null,
+  activity_level: 'moderate',
+  bmr_source: null,
+  deficit_percentage: 0.20,
+  use_tdee_based_targets: false,
 };
 
 export function useUserConfiguration() {
@@ -189,14 +201,35 @@ export function useUserConfiguration() {
   };
 
   // Calculate daily macro targets
-  const dailyTargets = config ? {
-    protein: config.current_weight * config.protein_per_kg,
-    carbs: config.current_weight * config.carbs_per_kg,
-    fat: config.current_weight * config.fat_per_kg,
-    calories: (config.current_weight * config.protein_per_kg * 4) +
-              (config.current_weight * config.carbs_per_kg * 4) +
-              (config.current_weight * config.fat_per_kg * 9),
-  } : null;
+  const dailyTargets = config ? (() => {
+    // TDEE-based calculation
+    if (config.use_tdee_based_targets && config.tdee) {
+      const targetCalories = config.tdee * (1 - config.deficit_percentage);
+      const protein = config.current_weight * config.protein_per_kg;
+      const fat = config.current_weight * config.fat_per_kg;
+      const proteinCalories = protein * 4;
+      const fatCalories = fat * 9;
+      const carbsCalories = Math.max(0, targetCalories - proteinCalories - fatCalories);
+      const carbs = carbsCalories / 4;
+      
+      return {
+        protein,
+        carbs,
+        fat,
+        calories: targetCalories,
+      };
+    }
+    
+    // Traditional macro-based calculation
+    return {
+      protein: config.current_weight * config.protein_per_kg,
+      carbs: config.current_weight * config.carbs_per_kg,
+      fat: config.current_weight * config.fat_per_kg,
+      calories: (config.current_weight * config.protein_per_kg * 4) +
+                (config.current_weight * config.carbs_per_kg * 4) +
+                (config.current_weight * config.fat_per_kg * 9),
+    };
+  })() : null;
 
   // Calculate per-meal targets
   const mealTargets = config && dailyTargets ? {
@@ -240,6 +273,32 @@ export function useUserConfiguration() {
     caloriesHigh: config.threshold_calories_high,
   } : null;
 
+  // Save TDEE and enable TDEE-based targets
+  const saveTDEE = async (tdee: number, activityLevel: string, bmrSource: string) => {
+    if (!config) return;
+    
+    const deficitByPhase: Record<Phase, number> = {
+      CUT: 0.20,      // 20% deficit
+      MANTER: 0,      // maintenance
+      GANHO: -0.10,   // 10% surplus
+    };
+    
+    await updateConfig({
+      tdee,
+      activity_level: activityLevel,
+      bmr_source: bmrSource,
+      deficit_percentage: deficitByPhase[config.goal],
+      use_tdee_based_targets: true,
+    });
+  };
+
+  // Disable TDEE-based targets and return to macro-based
+  const disableTDEE = async () => {
+    await updateConfig({
+      use_tdee_based_targets: false,
+    });
+  };
+
   return { 
     config, 
     loading, 
@@ -250,6 +309,8 @@ export function useUserConfiguration() {
     dailyTargets, 
     mealTargets, 
     thresholds,
+    saveTDEE,
+    disableTDEE,
     refetch: fetchConfig 
   };
 }
