@@ -84,7 +84,7 @@ IMPORTANTE:
             ],
           },
         ],
-        max_tokens: 1000,
+        max_tokens: 2000,
       }),
     });
 
@@ -124,26 +124,40 @@ IMPORTANTE:
     // Parse the JSON from the response
     let extractedData;
     try {
-      // Remove markdown code blocks if present
-      const jsonMatch = content.match(/```(?:json)?\s*([\s\S]*?)\s*```/) || [null, content];
-      const jsonStr = jsonMatch[1].trim();
+      // Clean the content - remove markdown code blocks if present
+      let jsonStr = content;
+      
+      // Try to extract JSON from markdown code blocks first
+      const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+      if (codeBlockMatch && codeBlockMatch[1]) {
+        jsonStr = codeBlockMatch[1].trim();
+      } else {
+        // Try to extract raw JSON object
+        const jsonObjectMatch = content.match(/\{[\s\S]*\}/);
+        if (jsonObjectMatch) {
+          jsonStr = jsonObjectMatch[0];
+        }
+      }
+      
       extractedData = JSON.parse(jsonStr);
     } catch (parseError) {
       console.error("Failed to parse AI response as JSON:", parseError);
-      // Try to extract JSON from the response
-      const jsonMatch = content.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        try {
+      console.error("Raw content:", content);
+      
+      // Last resort: try to find and parse any JSON-like structure
+      try {
+        const jsonMatch = content.match(/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/);
+        if (jsonMatch) {
           extractedData = JSON.parse(jsonMatch[0]);
-        } catch {
+        } else {
           return new Response(
-            JSON.stringify({ success: false, error: "Não foi possível extrair dados do relatório" }),
+            JSON.stringify({ success: false, error: "Não foi possível extrair dados do relatório. Tente novamente." }),
             { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
-      } else {
+      } catch {
         return new Response(
-          JSON.stringify({ success: false, error: "Formato de resposta inválido" }),
+          JSON.stringify({ success: false, error: "Formato de resposta inválido. Tente enviar uma imagem mais clara." }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
