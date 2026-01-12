@@ -54,7 +54,7 @@ export function useFoods() {
   const [error, setError] = useState<string | null>(null);
   const requestIdRef = useRef(0);
 
-  const searchFoods = useCallback(async (query: string): Promise<Food[]> => {
+  const searchFoods = useCallback(async (query: string, retryCount = 0): Promise<Food[]> => {
     if (!query || query.length < 2) {
       setFoods([]);
       setLoading(false);
@@ -101,6 +101,13 @@ export function useFoods() {
       setFoods(results);
       return results;
     } catch (err: any) {
+      // Retry once on network errors
+      if (retryCount === 0 && err.message?.includes('Failed to fetch')) {
+        console.log('Network error, retrying search...');
+        await new Promise(r => setTimeout(r, 500));
+        return searchFoods(query, 1);
+      }
+      
       // Only update error state if this is still the latest request
       if (currentRequestId === requestIdRef.current) {
         console.error('Food search failed:', err);
