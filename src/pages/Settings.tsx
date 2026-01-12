@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Slider } from '@/components/ui/slider';
 import { MacroSlider } from '@/components/MacroSlider';
+import { SyncIndicator } from '@/components/SyncIndicator';
 import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download, Zap, Calculator, AlertTriangle, User, RotateCcw, Percent, Clock, CheckCircle, XCircle, TrendingDown, TrendingUp, ArrowRight, Lightbulb, RefreshCw, Scale, Activity } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -30,7 +31,7 @@ const WEEKDAYS = [
 
 export default function Settings() {
   const navigate = useNavigate();
-  const { config, loading, updateConfig, updateConfigDebounced, applyPhasePreset, updateDeficitPercentage, isSyncing } = useUserConfiguration();
+  const { config, loading, updateConfig, updateConfigDebounced, applyPhasePreset, updateDeficitPercentage, isSyncing, pendingCount, lastSaveStatus } = useUserConfiguration();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [deficitSliderValue, setDeficitSliderValue] = useState(20);
@@ -227,6 +228,11 @@ export default function Settings() {
               <SettingsIcon className="w-5 h-5 text-white" />
             </div>
             <h1 className="font-display text-4xl">Configurações</h1>
+            <SyncIndicator 
+              isSyncing={isSyncing} 
+              pendingCount={pendingCount} 
+              lastSaveStatus={lastSaveStatus} 
+            />
           </div>
           <div className="flex items-center gap-2">
             <ExportDataDialog 

@@ -178,6 +178,8 @@ export function useUserConfiguration() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [lastSaveStatus, setLastSaveStatus] = useState<'idle' | 'success' | 'error'>('idle');
   
   // Debounce timer ref
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -257,11 +259,11 @@ export function useUserConfiguration() {
     // Merge with pending updates
     pendingUpdatesRef.current = { ...pendingUpdatesRef.current, ...updates };
     
+    // Count pending updates
+    setPendingCount(Object.keys(pendingUpdatesRef.current).length);
+    
     // Optimistically update local state immediately
     setConfig(prev => prev ? { ...prev, ...updates } : prev);
-    
-    // Set syncing state
-    setIsSyncing(true);
     
     // Clear existing timer
     if (debounceTimerRef.current) {
@@ -273,6 +275,10 @@ export function useUserConfiguration() {
       const updatesToSave = { ...pendingUpdatesRef.current };
       pendingUpdatesRef.current = {};
       
+      // Set syncing state
+      setIsSyncing(true);
+      setPendingCount(0);
+      
       try {
         const { error } = await supabase
           .from('user_configurations')
@@ -281,12 +287,15 @@ export function useUserConfiguration() {
 
         if (error) {
           console.error('Error saving config:', error);
-          toast.error('Erro ao salvar configuração');
+          setLastSaveStatus('error');
           // Revert on error by refetching
           fetchConfig();
+        } else {
+          setLastSaveStatus('success');
         }
       } catch (err) {
         console.error('Error saving config:', err);
+        setLastSaveStatus('error');
       } finally {
         setIsSyncing(false);
       }
@@ -470,6 +479,8 @@ export function useUserConfiguration() {
     loading, 
     error,
     isSyncing,
+    pendingCount,
+    lastSaveStatus,
     updateConfig,
     updateConfigDebounced,
     applyPhasePreset,
