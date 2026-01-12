@@ -153,13 +153,14 @@ export function useUserConfiguration() {
 
     try {
       setLoading(true);
-      const { data, error } = await supabase
+      setError(null);
+      const { data, error: fetchError } = await supabase
         .from('user_configurations')
         .select('*')
         .eq('user_id', user.id)
         .maybeSingle();
 
-      if (error) throw error;
+      if (fetchError) throw fetchError;
 
       if (data) {
         setConfig(data as UserConfiguration);
@@ -175,7 +176,9 @@ export function useUserConfiguration() {
         setConfig(newConfig as UserConfiguration);
       }
     } catch (err: any) {
+      console.error('Error fetching config:', err);
       setError(err.message);
+      // DO NOT clear config here - keep previous data if available
     } finally {
       setLoading(false);
     }

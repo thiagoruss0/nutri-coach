@@ -122,6 +122,9 @@ export function FoodSearchDialog({
   }, [selectedFood, effectiveGrams, onSelectFood, onOpenChange, isAdding]);
 
   const handleOpenChange = (nextOpen: boolean) => {
+    // Prevent closing while adding food
+    if (isAdding && !nextOpen) return;
+    
     if (!nextOpen) {
       setSelectedFood(null);
       setQuery('');

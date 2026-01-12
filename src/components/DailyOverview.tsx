@@ -2,7 +2,8 @@ import { useUserConfiguration } from '@/hooks/useUserConfiguration';
 import { useConsumedMeals } from '@/hooks/useConsumedMeals';
 import { MacroProgressBar } from './MacroProgressBar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Flame, Target, TrendingUp } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Flame, Target, TrendingUp, RefreshCw, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -12,7 +13,7 @@ interface DailyOverviewProps {
 }
 
 export function DailyOverview({ date, consumedMealsData }: DailyOverviewProps) {
-  const { dailyTargets, config, loading: configLoading } = useUserConfiguration();
+  const { dailyTargets, config, loading: configLoading, error, refetch } = useUserConfiguration();
   const { totalConsumed, loading: mealsLoading } = consumedMealsData;
 
   const isLoading = configLoading || mealsLoading;
@@ -26,7 +27,30 @@ export function DailyOverview({ date, consumedMealsData }: DailyOverviewProps) {
   }
 
   if (!dailyTargets || !config) {
-    return null;
+    return (
+      <Card className="border-destructive/30 bg-destructive/5">
+        <CardContent className="py-8 text-center space-y-4">
+          <AlertCircle className="w-10 h-10 mx-auto text-destructive/70" />
+          <div>
+            <p className="font-medium text-foreground">
+              Não foi possível carregar as configurações
+            </p>
+            <p className="text-sm text-muted-foreground mt-1">
+              {error || 'Verifique sua conexão e tente novamente'}
+            </p>
+          </div>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={() => refetch()}
+            className="gap-2"
+          >
+            <RefreshCw className="w-4 h-4" />
+            Tentar novamente
+          </Button>
+        </CardContent>
+      </Card>
+    );
   }
 
   const caloriesPercentage = dailyTargets.calories > 0 
