@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -15,7 +15,21 @@ import { ExtractedDataReview } from '@/components/ExtractedDataReview';
 import { EvolutionComparison } from '@/components/EvolutionComparison';
 import { AIAnalysisCard } from '@/components/AIAnalysisCard';
 import { PhotoComparisonCard } from '@/components/PhotoComparisonCard';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, AreaChart, Area } from 'recharts';
+import { EnhancedTooltip, ChartStatsOverlay } from '@/components/charts';
+import { 
+  LineChart, 
+  Line, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip, 
+  ResponsiveContainer, 
+  Legend, 
+  AreaChart, 
+  Area,
+  ReferenceLine,
+  LabelList
+} from 'recharts';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -31,7 +45,8 @@ import {
   Trash2, 
   Plus,
   FileText,
-  Loader2
+  Loader2,
+  Target
 } from 'lucide-react';
 
 interface BodyEvolution {
@@ -220,6 +235,44 @@ export default function Bioimpedance() {
     score: r.inbody_score,
   }));
 
+  // Calculate chart statistics
+  const chartStats = useMemo(() => {
+    if (records.length < 1) return null;
+    
+    const first = records[0];
+    const last = records[records.length - 1];
+    
+    const weightChange = last.weight - first.weight;
+    const weightChangePct = (weightChange / first.weight) * 100;
+    
+    const fatFirst = first.body_fat_percentage;
+    const fatLast = last.body_fat_percentage;
+    const fatChange = fatFirst && fatLast ? fatLast - fatFirst : null;
+    
+    const muscleFirst = first.muscle_mass || first.skeletal_muscle_mass;
+    const muscleLast = last.muscle_mass || last.skeletal_muscle_mass;
+    const muscleChange = muscleFirst && muscleLast ? muscleLast - muscleFirst : null;
+    
+    return {
+      weight: {
+        first: first.weight,
+        last: last.weight,
+        change: weightChange,
+        changePct: weightChangePct,
+      },
+      fat: fatFirst && fatLast ? {
+        first: fatFirst,
+        last: fatLast,
+        change: fatChange,
+      } : null,
+      muscle: muscleFirst && muscleLast ? {
+        first: muscleFirst,
+        last: muscleLast,
+        change: muscleChange,
+      } : null,
+    };
+  }, [records]);
+
   // Get latest and previous records for trends
   const latestRecord = records.length > 0 ? records[records.length - 1] : null;
   const previousRecord = records.length > 1 ? records[records.length - 2] : null;
@@ -375,7 +428,34 @@ export default function Bioimpedance() {
         {records.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle className="font-display text-xl">Evolução</CardTitle>
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                <div>
+                  <CardTitle className="font-display text-xl flex items-center gap-2">
+                    <Target className="w-5 h-5 text-primary" />
+                    Evolução
+                  </CardTitle>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {records.length} registros • {records[0] && records[records.length - 1] && 
+                      `${format(parseISO(records[0].date), 'dd/MM', { locale: ptBR })} - ${format(parseISO(records[records.length - 1].date), 'dd/MM', { locale: ptBR })}`
+                    }
+                  </p>
+                </div>
+                
+                {/* Stats overlay */}
+                {chartStats && (
+                  <ChartStatsOverlay
+                    stats={[
+                      { label: 'Inicial', value: chartStats.weight.first, unit: 'kg' },
+                      { label: 'Atual', value: chartStats.weight.last, unit: 'kg', highlight: true },
+                    ]}
+                    change={{
+                      value: chartStats.weight.change,
+                      percentage: chartStats.weight.changePct,
+                      isPositiveGood: config?.goal === 'GANHO',
+                    }}
+                  />
+                )}
+              </div>
             </CardHeader>
             <CardContent>
               <Tabs defaultValue="composition" className="space-y-4">
@@ -386,76 +466,186 @@ export default function Bioimpedance() {
                   <TabsTrigger value="score">Score</TabsTrigger>
                 </TabsList>
                 
-                <TabsContent value="composition" className="h-[300px]">
+                <TabsContent value="composition" className="h-[350px]">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={chartData}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis dataKey="date" className="text-xs" />
-                      <YAxis className="text-xs" />
+                    <AreaChart data={chartData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="pesoGradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
+                          <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                        </linearGradient>
+                        <linearGradient id="gorduraGradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="hsl(var(--destructive))" stopOpacity={0.3}/>
+                          <stop offset="95%" stopColor="hsl(var(--destructive))" stopOpacity={0}/>
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                      <XAxis 
+                        dataKey="date" 
+                        className="text-xs" 
+                        tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                      />
+                      <YAxis 
+                        className="text-xs" 
+                        tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                        tickFormatter={(v) => `${v}`}
+                      />
                       <Tooltip 
-                        contentStyle={{ 
-                          backgroundColor: 'hsl(var(--card))', 
-                          border: '1px solid hsl(var(--border))',
-                          borderRadius: '8px'
-                        }} 
+                        content={(props) => (
+                          <EnhancedTooltip 
+                            {...props} 
+                            data={chartData}
+                            valueFormatter={(v, key) => 
+                              key === 'gordura' ? `${v?.toFixed(1)}%` : `${v?.toFixed(1)} kg`
+                            }
+                          />
+                        )}
                       />
                       <Legend />
+                      
+                      {/* Target weight reference line */}
+                      {config?.target_weight && (
+                        <ReferenceLine 
+                          y={config.target_weight} 
+                          stroke="hsl(var(--success))"
+                          strokeDasharray="8 4"
+                          strokeWidth={2}
+                          label={{ 
+                            value: `Meta: ${config.target_weight}kg`, 
+                            position: 'right',
+                            fill: 'hsl(var(--success))',
+                            fontSize: 10,
+                          }}
+                        />
+                      )}
+                      
                       <Area 
                         type="monotone" 
                         dataKey="peso" 
                         name="Peso (kg)" 
                         stroke="hsl(var(--primary))" 
-                        fill="hsl(var(--primary) / 0.2)" 
-                      />
+                        fill="url(#pesoGradient)"
+                        strokeWidth={2}
+                        dot={{ fill: 'hsl(var(--primary))', r: 3 }}
+                        activeDot={{ r: 6, stroke: 'hsl(var(--background))', strokeWidth: 2 }}
+                      >
+                        <LabelList 
+                          dataKey="peso" 
+                          position="top" 
+                          fontSize={10}
+                          fill="hsl(var(--foreground))"
+                          formatter={(value: number, index: number) => {
+                            if (index === 0 || index === chartData.length - 1) {
+                              return `${value}kg`;
+                            }
+                            return '';
+                          }}
+                        />
+                      </Area>
                       <Area 
                         type="monotone" 
                         dataKey="gordura" 
                         name="Gordura (%)" 
                         stroke="hsl(var(--destructive))" 
-                        fill="hsl(var(--destructive) / 0.2)" 
+                        fill="url(#gorduraGradient)"
+                        strokeWidth={2}
+                        dot={{ fill: 'hsl(var(--destructive))', r: 3 }}
+                        activeDot={{ r: 6, stroke: 'hsl(var(--background))', strokeWidth: 2 }}
                       />
                     </AreaChart>
                   </ResponsiveContainer>
                 </TabsContent>
                 
-                <TabsContent value="muscle" className="h-[300px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={chartData}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis dataKey="date" className="text-xs" />
-                      <YAxis className="text-xs" />
-                      <Tooltip 
-                        contentStyle={{ 
-                          backgroundColor: 'hsl(var(--card))', 
-                          border: '1px solid hsl(var(--border))',
-                          borderRadius: '8px'
-                        }} 
+                <TabsContent value="muscle" className="space-y-4">
+                  {/* Muscle stats */}
+                  {chartStats?.muscle && (
+                    <div className="flex justify-center">
+                      <ChartStatsOverlay
+                        stats={[
+                          { label: 'Inicial', value: chartStats.muscle.first, unit: 'kg' },
+                          { label: 'Atual', value: chartStats.muscle.last, unit: 'kg', highlight: true },
+                        ]}
+                        change={{
+                          value: chartStats.muscle.change || 0,
+                          isPositiveGood: true,
+                        }}
                       />
-                      <Legend />
-                      <Line 
-                        type="monotone" 
-                        dataKey="musculo" 
-                        name="Massa Muscular (kg)" 
-                        stroke="hsl(var(--accent))" 
-                        strokeWidth={2}
-                        dot={{ fill: 'hsl(var(--accent))' }}
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
+                    </div>
+                  )}
+                  <div className="h-[300px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={chartData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                        <XAxis 
+                          dataKey="date" 
+                          className="text-xs"
+                          tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                        />
+                        <YAxis 
+                          className="text-xs"
+                          tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                          tickFormatter={(v) => `${v}kg`}
+                        />
+                        <Tooltip 
+                          content={(props) => (
+                            <EnhancedTooltip 
+                              {...props} 
+                              data={chartData}
+                              valueFormatter={(v) => `${v?.toFixed(1)} kg`}
+                            />
+                          )}
+                        />
+                        <Legend />
+                        <Line 
+                          type="monotone" 
+                          dataKey="musculo" 
+                          name="Massa Muscular (kg)" 
+                          stroke="hsl(var(--accent))" 
+                          strokeWidth={3}
+                          dot={{ fill: 'hsl(var(--accent))', r: 4, strokeWidth: 2, stroke: 'hsl(var(--background))' }}
+                          activeDot={{ r: 7, stroke: 'hsl(var(--background))', strokeWidth: 2 }}
+                        >
+                          <LabelList 
+                            dataKey="musculo" 
+                            position="top" 
+                            fontSize={10}
+                            fill="hsl(var(--foreground))"
+                            formatter={(value: number, index: number) => {
+                              if (index === 0 || index === chartData.length - 1) {
+                                return `${value?.toFixed(1)}kg`;
+                              }
+                              return '';
+                            }}
+                          />
+                        </Line>
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
                 </TabsContent>
                 
-                <TabsContent value="water" className="h-[300px]">
+                <TabsContent value="water" className="h-[350px]">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={chartData}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis dataKey="date" className="text-xs" />
-                      <YAxis className="text-xs" />
+                    <LineChart data={chartData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                      <XAxis 
+                        dataKey="date" 
+                        className="text-xs"
+                        tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                      />
+                      <YAxis 
+                        className="text-xs"
+                        tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                      />
                       <Tooltip 
-                        contentStyle={{ 
-                          backgroundColor: 'hsl(var(--card))', 
-                          border: '1px solid hsl(var(--border))',
-                          borderRadius: '8px'
-                        }} 
+                        content={(props) => (
+                          <EnhancedTooltip 
+                            {...props} 
+                            data={chartData}
+                            valueFormatter={(v, key) => 
+                              key === 'agua' ? `${v?.toFixed(1)} L` : `${v?.toFixed(1)} kg`
+                            }
+                          />
+                        )}
                       />
                       <Legend />
                       <Line 
@@ -463,43 +653,116 @@ export default function Bioimpedance() {
                         dataKey="agua" 
                         name="Água (L)" 
                         stroke="#3b82f6" 
-                        strokeWidth={2}
-                        dot={{ fill: '#3b82f6' }}
-                      />
+                        strokeWidth={3}
+                        dot={{ fill: '#3b82f6', r: 4, strokeWidth: 2, stroke: 'hsl(var(--background))' }}
+                        activeDot={{ r: 7 }}
+                      >
+                        <LabelList 
+                          dataKey="agua" 
+                          position="top" 
+                          fontSize={10}
+                          fill="hsl(var(--foreground))"
+                          formatter={(value: number, index: number) => {
+                            if (index === 0 || index === chartData.length - 1) {
+                              return `${value?.toFixed(1)}L`;
+                            }
+                            return '';
+                          }}
+                        />
+                      </Line>
                       <Line 
                         type="monotone" 
                         dataKey="proteina" 
                         name="Proteína (kg)" 
                         stroke="hsl(var(--protein))" 
-                        strokeWidth={2}
-                        dot={{ fill: 'hsl(var(--protein))' }}
+                        strokeWidth={3}
+                        dot={{ fill: 'hsl(var(--protein))', r: 4, strokeWidth: 2, stroke: 'hsl(var(--background))' }}
+                        activeDot={{ r: 7 }}
                       />
                     </LineChart>
                   </ResponsiveContainer>
                 </TabsContent>
                 
-                <TabsContent value="score" className="h-[300px]">
+                <TabsContent value="score" className="h-[350px]">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={chartData}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis dataKey="date" className="text-xs" />
-                      <YAxis domain={[0, 100]} className="text-xs" />
+                    <AreaChart data={chartData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="scoreGradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.4}/>
+                          <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                      <XAxis 
+                        dataKey="date" 
+                        className="text-xs"
+                        tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                      />
+                      <YAxis 
+                        domain={[0, 100]} 
+                        className="text-xs"
+                        tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                        tickFormatter={(v) => `${v}`}
+                      />
                       <Tooltip 
-                        contentStyle={{ 
-                          backgroundColor: 'hsl(var(--card))', 
-                          border: '1px solid hsl(var(--border))',
-                          borderRadius: '8px'
-                        }} 
+                        content={(props) => (
+                          <EnhancedTooltip 
+                            {...props} 
+                            data={chartData}
+                            valueFormatter={(v) => `${v?.toFixed(0)}/100`}
+                          />
+                        )}
                       />
                       <Legend />
+                      
+                      {/* Reference lines for score zones */}
+                      <ReferenceLine 
+                        y={70} 
+                        stroke="hsl(var(--warning))"
+                        strokeDasharray="4 4"
+                        label={{ 
+                          value: 'Bom', 
+                          position: 'right',
+                          fill: 'hsl(var(--warning))',
+                          fontSize: 10,
+                        }}
+                      />
+                      <ReferenceLine 
+                        y={85} 
+                        stroke="hsl(var(--success))"
+                        strokeDasharray="4 4"
+                        label={{ 
+                          value: 'Excelente', 
+                          position: 'right',
+                          fill: 'hsl(var(--success))',
+                          fontSize: 10,
+                        }}
+                      />
+                      
                       <Area 
                         type="monotone" 
                         dataKey="score" 
                         name="InBody Score" 
                         stroke="hsl(var(--primary))" 
-                        fill="hsl(var(--primary) / 0.3)" 
-                        strokeWidth={2}
-                      />
+                        fill="url(#scoreGradient)" 
+                        strokeWidth={3}
+                        dot={{ fill: 'hsl(var(--primary))', r: 4, strokeWidth: 2, stroke: 'hsl(var(--background))' }}
+                        activeDot={{ r: 7 }}
+                      >
+                        <LabelList 
+                          dataKey="score" 
+                          position="top" 
+                          fontSize={11}
+                          fontWeight={600}
+                          fill="hsl(var(--foreground))"
+                          formatter={(value: number, index: number) => {
+                            if (index === 0 || index === chartData.length - 1) {
+                              return value?.toFixed(0);
+                            }
+                            return '';
+                          }}
+                        />
+                      </Area>
                     </AreaChart>
                   </ResponsiveContainer>
                 </TabsContent>
