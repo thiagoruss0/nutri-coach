@@ -29,6 +29,7 @@ export function PerformanceInput({ date, isTrainingDay }: PerformanceInputProps)
     }
   }, [log]);
 
+  // Early return AFTER all hooks
   if (!isTrainingDay) return null;
 
   const handleStrengthChange = (level: number) => {
