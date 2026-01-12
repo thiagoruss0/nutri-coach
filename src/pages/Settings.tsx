@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { AppHeader } from '@/components/AppHeader';
 import { useUserConfiguration, Phase, PHASE_PRESETS, MACRO_RANGES } from '@/hooks/useUserConfiguration';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Slider } from '@/components/ui/slider';
+import { MacroSlider } from '@/components/MacroSlider';
 import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download, Zap, Calculator, AlertTriangle, User, RotateCcw, Percent, Clock, CheckCircle, XCircle, TrendingDown, TrendingUp, ArrowRight, Lightbulb, RefreshCw, Scale, Activity } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -29,7 +30,7 @@ const WEEKDAYS = [
 
 export default function Settings() {
   const navigate = useNavigate();
-  const { config, loading, updateConfig, applyPhasePreset, updateDeficitPercentage } = useUserConfiguration();
+  const { config, loading, updateConfig, updateConfigDebounced, applyPhasePreset, updateDeficitPercentage, isSyncing } = useUserConfiguration();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [deficitSliderValue, setDeficitSliderValue] = useState(20);
@@ -635,81 +636,64 @@ export default function Settings() {
               </div>
             )}
 
-            {/* TDEE-based sliders */}
+            {/* TDEE-based sliders with auto-save */}
             {config?.use_tdee_based_targets && config?.tdee ? (
               <div className="space-y-8">
-                {/* Protein Slider */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-protein font-medium">Proteína</Label>
-                    <div className="text-right">
-                      <span className="font-display text-2xl text-protein">{parseFloat(proteinPerKg).toFixed(1)}</span>
-                      <span className="text-sm text-muted-foreground ml-1">g/kg</span>
-                    </div>
-                  </div>
-                  <Slider
-                    value={[parseFloat(proteinPerKg) || MACRO_RANGES[goal].protein.default]}
-                    onValueChange={(value) => setProteinPerKg(value[0].toFixed(1))}
-                    min={MACRO_RANGES[goal].protein.min}
-                    max={MACRO_RANGES[goal].protein.max}
-                    step={0.1}
-                    className="py-2"
-                  />
-                  <div className="flex justify-between text-xs text-muted-foreground">
-                    <span>{MACRO_RANGES[goal].protein.min} g/kg</span>
-                    <span className="text-protein font-medium">
-                      Diário: {((parseFloat(weight) || 0) * (parseFloat(proteinPerKg) || 0)).toFixed(0)}g
-                    </span>
-                    <span>{MACRO_RANGES[goal].protein.max} g/kg</span>
-                  </div>
-                </div>
+                {/* Protein Slider with MacroSlider component */}
+                <MacroSlider
+                  label="Proteína"
+                  value={parseFloat(proteinPerKg) || MACRO_RANGES[goal].protein.default}
+                  onChange={(value) => {
+                    setProteinPerKg(value.toFixed(1));
+                    updateConfigDebounced({ protein_per_kg: value });
+                  }}
+                  min={MACRO_RANGES[goal].protein.min}
+                  max={MACRO_RANGES[goal].protein.max}
+                  step={0.1}
+                  unit="g/kg"
+                  colorClass="protein"
+                  weight={parseFloat(weight) || 70}
+                  dailyCalories={dailyCalories}
+                  showDailyGrams
+                  isSaving={isSyncing}
+                />
 
-                {/* Fat Percentage Slider */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-fat font-medium">Gorduras (% das calorias)</Label>
-                    <div className="text-right">
-                      <span className="font-display text-2xl text-fat">{(parseFloat(fatPerKg) / (config.current_weight || 70) * 9 / dailyCalories * 100 || MACRO_RANGES[goal].fat_pct.default * 100).toFixed(0)}</span>
-                      <span className="text-sm text-muted-foreground ml-1">%</span>
-                    </div>
-                  </div>
-                  {(() => {
-                    // Calculate current fat percentage of calories
-                    const currentFatGrams = parseFloat(weight) * parseFloat(fatPerKg);
-                    const currentFatCals = currentFatGrams * 9;
-                    const currentFatPct = dailyCalories > 0 ? (currentFatCals / dailyCalories) : MACRO_RANGES[goal].fat_pct.default;
-                    const clampedFatPct = Math.max(MACRO_RANGES[goal].fat_pct.min, Math.min(MACRO_RANGES[goal].fat_pct.max, currentFatPct));
-                    
-                    return (
-                      <>
-                        <Slider
-                          value={[clampedFatPct * 100]}
-                          onValueChange={(value) => {
-                            // Convert % back to g/kg
-                            const fatPct = value[0] / 100;
-                            const fatCals = dailyCalories * fatPct;
-                            const fatGrams = fatCals / 9;
-                            const fatPerKgValue = fatGrams / (parseFloat(weight) || 70);
-                            // Ensure minimum fat per kg for health
-                            const finalFatPerKg = Math.max(MACRO_RANGES[goal].fat_min_per_kg, fatPerKgValue);
-                            setFatPerKg(finalFatPerKg.toFixed(2));
-                          }}
-                          min={MACRO_RANGES[goal].fat_pct.min * 100}
-                          max={MACRO_RANGES[goal].fat_pct.max * 100}
-                          step={1}
-                          className="py-2"
-                        />
-                        <div className="flex justify-between text-xs text-muted-foreground">
-                          <span>{(MACRO_RANGES[goal].fat_pct.min * 100).toFixed(0)}%</span>
-                          <span className="text-fat font-medium">
-                            Diário: {currentFatGrams.toFixed(0)}g ({(currentFatPct * 100).toFixed(0)}%)
-                          </span>
-                          <span>{(MACRO_RANGES[goal].fat_pct.max * 100).toFixed(0)}%</span>
-                        </div>
-                      </>
-                    );
-                  })()}
-                </div>
+                {/* Fat Percentage Slider with MacroSlider component */}
+                {(() => {
+                  // Calculate current fat percentage of calories
+                  const currentFatGrams = parseFloat(weight) * parseFloat(fatPerKg);
+                  const currentFatCals = currentFatGrams * 9;
+                  const currentFatPct = dailyCalories > 0 ? (currentFatCals / dailyCalories) : MACRO_RANGES[goal].fat_pct.default;
+                  const clampedFatPct = Math.max(MACRO_RANGES[goal].fat_pct.min, Math.min(MACRO_RANGES[goal].fat_pct.max, currentFatPct)) * 100;
+                  
+                  return (
+                    <MacroSlider
+                      label="Gorduras (% das calorias)"
+                      value={clampedFatPct}
+                      onChange={(value) => {
+                        // Convert % back to g/kg
+                        const fatPct = value / 100;
+                        const fatCals = dailyCalories * fatPct;
+                        const fatGrams = fatCals / 9;
+                        const fatPerKgValue = fatGrams / (parseFloat(weight) || 70);
+                        // Ensure minimum fat per kg for health
+                        const finalFatPerKg = Math.max(MACRO_RANGES[goal].fat_min_per_kg, fatPerKgValue);
+                        setFatPerKg(finalFatPerKg.toFixed(2));
+                        updateConfigDebounced({ fat_per_kg: finalFatPerKg });
+                      }}
+                      min={MACRO_RANGES[goal].fat_pct.min * 100}
+                      max={MACRO_RANGES[goal].fat_pct.max * 100}
+                      step={1}
+                      unit="%"
+                      colorClass="fat"
+                      weight={parseFloat(weight) || 70}
+                      dailyCalories={dailyCalories}
+                      showDailyGrams
+                      showPercentage
+                      isSaving={isSyncing}
+                    />
+                  );
+                })()}
 
                 {/* Carbs - Calculated Automatically */}
                 <div className="space-y-4">
