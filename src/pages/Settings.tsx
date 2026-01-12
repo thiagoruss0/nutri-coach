@@ -176,19 +176,6 @@ export default function Settings() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <AppHeader />
-        <main className="container py-6 space-y-6">
-          <Skeleton className="h-10 w-48" />
-          <Skeleton className="h-64" />
-          <Skeleton className="h-48" />
-        </main>
-      </div>
-    );
-  }
-
   // Calculate real carbs when TDEE is active (carbs = remaining calories after protein and fat)
   const calculatedTdeeCarbs = useMemo(() => {
     if (!config?.use_tdee_based_targets || !config?.tdee) return 0;
@@ -214,6 +201,19 @@ export default function Settings() {
       (parseFloat(weight) * parseFloat(carbsPerKg) * 4) +
       (parseFloat(weight) * parseFloat(fatPerKg) * 9);
   }, [config, weight, proteinPerKg, carbsPerKg, fatPerKg]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <AppHeader />
+        <main className="container py-6 space-y-6">
+          <Skeleton className="h-10 w-48" />
+          <Skeleton className="h-64" />
+          <Skeleton className="h-48" />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
