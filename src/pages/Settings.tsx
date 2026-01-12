@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Slider } from '@/components/ui/slider';
-import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download, Zap, Calculator, AlertTriangle, User, RotateCcw, Percent, Clock, CheckCircle, XCircle, TrendingDown, TrendingUp } from 'lucide-react';
+import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download, Zap, Calculator, AlertTriangle, User, RotateCcw, Percent, Clock, CheckCircle, XCircle, TrendingDown, TrendingUp, ArrowRight, Lightbulb } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Link, useNavigate } from 'react-router-dom';
 import { ExportDataDialog } from '@/components/ExportDataDialog';
@@ -98,6 +98,33 @@ export default function Settings() {
     setProteinPerKg(preset.protein_per_kg.toString());
     setCarbsPerKg(preset.carbs_per_kg.toString());
     setFatPerKg(preset.fat_per_kg.toString());
+  };
+
+  // Calculate suggested phase based on target vs current weight
+  const suggestedPhase = useMemo((): Phase | null => {
+    if (!targetWeight || !weight) return null;
+    
+    const target = parseFloat(targetWeight);
+    const current = parseFloat(weight);
+    const diff = target - current;
+    
+    if (isNaN(diff)) return null;
+    if (diff < -1) return 'CUT';
+    if (diff > 1) return 'GANHO';
+    return 'MANTER';
+  }, [targetWeight, weight]);
+
+  const phaseLabels: Record<Phase, string> = {
+    'CUT': 'CUT (Perda)',
+    'MANTER': 'MANTER',
+    'GANHO': 'GANHO (Massa)'
+  };
+
+  const applyPhaseSuggestion = () => {
+    if (suggestedPhase) {
+      handlePhaseChange(suggestedPhase);
+      toast.success(`Fase alterada para ${suggestedPhase}!`);
+    }
   };
 
   const toggleTrainingDay = (day: number) => {
@@ -279,19 +306,40 @@ export default function Settings() {
                 />
                 {targetWeight && (
                   <p className="text-xs text-muted-foreground">
-                    {goal === 'CUT' && parseFloat(targetWeight) < parseFloat(weight) && (
+                    {parseFloat(targetWeight) < parseFloat(weight) && (
                       <span className="flex items-center gap-1 text-orange-500">
                         <TrendingDown className="w-3 h-3" />
                         -{(parseFloat(weight) - parseFloat(targetWeight)).toFixed(1)} kg
                       </span>
                     )}
-                    {goal === 'GANHO' && parseFloat(targetWeight) > parseFloat(weight) && (
+                    {parseFloat(targetWeight) > parseFloat(weight) && (
                       <span className="flex items-center gap-1 text-green-500">
                         <TrendingUp className="w-3 h-3" />
                         +{(parseFloat(targetWeight) - parseFloat(weight)).toFixed(1)} kg
                       </span>
                     )}
                   </p>
+                )}
+
+                {/* Phase Suggestion Alert */}
+                {targetWeight && suggestedPhase && goal !== suggestedPhase && (
+                  <div className="flex items-center gap-2 p-3 rounded-lg bg-warning/10 border border-warning/30 text-sm mt-2">
+                    <Lightbulb className="w-4 h-4 text-warning shrink-0" />
+                    <div className="flex-1">
+                      <p className="text-foreground">
+                        Sua meta sugere fase <span className="font-medium">{phaseLabels[suggestedPhase]}</span>
+                      </p>
+                    </div>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="text-warning hover:text-warning h-auto p-1"
+                      onClick={applyPhaseSuggestion}
+                    >
+                      <ArrowRight className="w-4 h-4 mr-1" />
+                      Aplicar
+                    </Button>
+                  </div>
                 )}
               </div>
               <div className="space-y-2">

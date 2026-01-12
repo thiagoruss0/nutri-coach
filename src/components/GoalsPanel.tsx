@@ -1,12 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
-import { Target, Edit, TrendingDown, TrendingUp, CheckCircle, AlertTriangle } from 'lucide-react';
-import { useUserConfiguration } from '@/hooks/useUserConfiguration';
+import { Target, Edit, TrendingDown, TrendingUp, CheckCircle, AlertTriangle, ArrowRight } from 'lucide-react';
+import { useUserConfiguration, Phase } from '@/hooks/useUserConfiguration';
 import { cn } from '@/lib/utils';
 import { format, differenceInDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -23,6 +23,7 @@ export function GoalsPanel({ currentWeight, currentBodyFat }: GoalsPanelProps) {
   const [targetBodyFat, setTargetBodyFat] = useState('');
   const [goalDeadline, setGoalDeadline] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showPhaseSuggestion, setShowPhaseSuggestion] = useState(false);
 
   useEffect(() => {
     if (config) {
@@ -32,15 +33,46 @@ export function GoalsPanel({ currentWeight, currentBodyFat }: GoalsPanelProps) {
     }
   }, [config]);
 
-  const handleSave = async () => {
+  // Calculate suggested phase based on target vs current weight
+  const suggestedPhase = useMemo((): Phase | null => {
+    if (!targetWeight || !currentWeight) return null;
+    
+    const target = parseFloat(targetWeight);
+    const current = currentWeight;
+    const diff = target - current;
+    
+    if (diff < -1) return 'CUT';
+    if (diff > 1) return 'GANHO';
+    return 'MANTER';
+  }, [targetWeight, currentWeight]);
+
+  const phaseLabels: Record<Phase, string> = {
+    'CUT': 'CUT (Perda)',
+    'MANTER': 'MANTER',
+    'GANHO': 'GANHO (Massa)'
+  };
+
+  const performSave = async (newGoal?: Phase) => {
     setSaving(true);
     await updateConfig({
       target_weight: targetWeight ? parseFloat(targetWeight) : null,
       target_body_fat: targetBodyFat ? parseFloat(targetBodyFat) : null,
       goal_deadline: goalDeadline || null,
+      ...(newGoal && { goal: newGoal }),
     });
     setSaving(false);
+    setShowPhaseSuggestion(false);
     setDialogOpen(false);
+  };
+
+  const handleSave = async () => {
+    // Check if there's a phase inconsistency
+    if (suggestedPhase && config?.goal !== suggestedPhase) {
+      setShowPhaseSuggestion(true);
+      return;
+    }
+    
+    await performSave();
   };
 
   if (loading || !config) return null;
@@ -146,7 +178,7 @@ export function GoalsPanel({ currentWeight, currentBodyFat }: GoalsPanelProps) {
                     placeholder="Ex: 15.0"
                   />
                 </div>
-                <div className="space-y-2">
+              <div className="space-y-2">
                   <Label htmlFor="deadline">Prazo (opcional)</Label>
                   <Input
                     id="deadline"
@@ -155,13 +187,52 @@ export function GoalsPanel({ currentWeight, currentBodyFat }: GoalsPanelProps) {
                     onChange={(e) => setGoalDeadline(e.target.value)}
                   />
                 </div>
-                <Button 
-                  onClick={handleSave} 
-                  className="w-full gradient-primary"
-                  disabled={saving}
-                >
-                  {saving ? 'Salvando...' : 'Salvar Metas'}
-                </Button>
+
+                {/* Phase Suggestion Alert */}
+                {showPhaseSuggestion && suggestedPhase && config && (
+                  <div className="p-4 rounded-lg bg-warning/10 border border-warning/30 space-y-3">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-5 h-5 text-warning mt-0.5 shrink-0" />
+                      <div className="space-y-1">
+                        <p className="font-medium text-foreground">Sugestão de Ajuste de Fase</p>
+                        <p className="text-sm text-muted-foreground">
+                          Sua meta de peso ({targetWeight} kg) sugere fase{' '}
+                          <span className="font-medium text-foreground">{phaseLabels[suggestedPhase]}</span>, 
+                          mas você está em{' '}
+                          <span className="font-medium text-foreground">{phaseLabels[config.goal]}</span>.
+                        </p>
+                      </div>
+                    </div>
+                    
+                    <div className="flex gap-2">
+                      <Button 
+                        onClick={() => performSave(suggestedPhase)}
+                        className="flex-1"
+                        disabled={saving}
+                      >
+                        <ArrowRight className="w-4 h-4 mr-2" />
+                        {saving ? 'Salvando...' : `Mudar para ${suggestedPhase}`}
+                      </Button>
+                      <Button 
+                        variant="outline"
+                        onClick={() => performSave()}
+                        disabled={saving}
+                      >
+                        Manter {config.goal}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {!showPhaseSuggestion && (
+                  <Button 
+                    onClick={handleSave} 
+                    className="w-full gradient-primary"
+                    disabled={saving}
+                  >
+                    {saving ? 'Salvando...' : 'Salvar Metas'}
+                  </Button>
+                )}
               </div>
             </DialogContent>
           </Dialog>
