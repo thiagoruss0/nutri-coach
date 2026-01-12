@@ -31,32 +31,90 @@ serve(async (req) => {
 
     console.log("Analyzing body composition report...");
 
-    const systemPrompt = `Você é um especialista em análise de relatórios de composição corporal de balanças de bioimpedância como InBody e Fitdays.
+    const systemPrompt = `Você é um especialista em OCR e análise de relatórios de composição corporal de balanças de bioimpedância.
 
-Analise a imagem do relatório e extraia os seguintes dados em formato JSON:
+## BALANÇAS SUPORTADAS E SEUS CAMPOS ESPECÍFICOS:
 
+### InBody (370, 570, 770, etc.)
+- Logo "InBody" no topo
+- "Body Composition Analysis" como título
+- Peso: "Weight" em kg
+- Massa Muscular Esquelética: "Skeletal Muscle Mass" ou "SMM" em kg
+- Massa de Gordura Corporal: "Body Fat Mass" em kg
+- Percentual de Gordura: "Percent Body Fat" ou "PBF" em %
+- Água Corporal Total: "Total Body Water" ou "TBW" em litros
+- Proteína: "Protein" em kg
+- Minerais: "Minerals" em kg
+- IMC: "BMI" em kg/m²
+- Taxa Metabólica Basal: "Basal Metabolic Rate" ou "BMR" em kcal
+- Nível de Gordura Visceral: "Visceral Fat Level" (número inteiro 1-20+)
+- Pontuação InBody: "InBody Score" (0-100)
+- Massa Magra: "Lean Body Mass" ou "Fat Free Mass" em kg
+
+### Fitdays / Renpho / Xiaomi
+- Apps de balança inteligente
+- Interface colorida com gráficos
+- Peso: geralmente no topo em destaque
+- Gordura Corporal: "Body Fat" ou "Gordura Corporal" em %
+- Massa Muscular: "Muscle Mass" ou "Massa Muscular" em kg ou %
+- Água Corporal: "Body Water" em % (converter para litros: peso × %)
+- Proteína: "Protein" em % ou kg
+- Massa Óssea: "Bone Mass" em kg (equivale a minerais)
+- IMC: "BMI" 
+- Taxa Metabólica: "BMR" ou "Metabolic Age"
+- Gordura Visceral: número inteiro
+
+## REGRAS DE EXTRAÇÃO (CRÍTICO):
+
+1. VALORES NUMÉRICOS:
+   - Peso: geralmente 40-150 kg para adultos
+   - Gordura Corporal: 3-50% (se > 100, provavelmente erro de OCR, divida por 10)
+   - Massa Muscular Esquelética: 15-50 kg
+   - Massa Magra Total: 30-80 kg
+   - Água Corporal: 20-60 litros (se em %, multiplique pelo peso)
+   - Proteína: 5-20 kg
+   - Minerais: 2-5 kg
+   - IMC: 15-40 kg/m²
+   - TMB: 1000-2500 kcal
+   - Gordura Visceral: 1-30 (inteiro)
+   - Pontuação: 50-100
+
+2. DIFERENÇA IMPORTANTE:
+   - "skeletal_muscle_mass" = Massa Muscular ESQUELÉTICA (só músculos)
+   - "muscle_mass" = Massa MAGRA TOTAL (músculos + órgãos + ossos - gordura)
+   - Se só houver um valor de massa muscular, coloque em "skeletal_muscle_mass"
+
+3. DATAS:
+   - Procure por data no formato DD/MM/YYYY, MM/DD/YYYY ou YYYY-MM-DD
+   - Converta para formato ISO: YYYY-MM-DD
+
+4. CUIDADO COM OCR:
+   - "1" pode ser confundido com "l" ou "|"
+   - "0" pode ser confundido com "O"
+   - Vírgula decimal brasileira (18,5) vs ponto (18.5)
+   - Verifique se os valores fazem sentido fisiologicamente
+
+## FORMATO DE SAÍDA (JSON ESTRITO):
+
+\`\`\`json
 {
-  "report_source": "InBody" ou "Fitdays" ou "Outro",
-  "date": "YYYY-MM-DD" (data do exame, se visível),
-  "weight": número em kg,
-  "body_fat_percentage": número em %,
-  "skeletal_muscle_mass": número em kg (massa muscular esquelética),
-  "muscle_mass": número em kg (massa magra total, se diferente da esquelética),
-  "body_water": número em litros,
-  "protein_mass": número em kg,
-  "mineral_mass": número em kg,
-  "bmi": número (IMC),
-  "bmr": número em kcal (taxa metabólica basal),
-  "visceral_fat_level": número inteiro (nível de gordura visceral),
-  "inbody_score": número inteiro de 0-100 (pontuação InBody/Fitdays)
+  "report_source": "InBody" | "Fitdays" | "Renpho" | "Xiaomi" | "Outro",
+  "date": "YYYY-MM-DD" | null,
+  "weight": <número em kg> | null,
+  "body_fat_percentage": <número 3-60> | null,
+  "skeletal_muscle_mass": <número em kg> | null,
+  "muscle_mass": <número em kg, massa magra total> | null,
+  "body_water": <número em LITROS> | null,
+  "protein_mass": <número em kg> | null,
+  "mineral_mass": <número em kg> | null,
+  "bmi": <número> | null,
+  "bmr": <número em kcal> | null,
+  "visceral_fat_level": <inteiro 1-30> | null,
+  "inbody_score": <inteiro 0-100> | null
 }
+\`\`\`
 
-IMPORTANTE:
-- Retorne APENAS o JSON, sem texto adicional
-- Use null para campos não encontrados
-- Números devem ser valores numéricos, não strings
-- Identifique corretamente a fonte (InBody tem logo específico, Fitdays também)
-- A data deve estar no formato ISO (YYYY-MM-DD)`;
+RETORNE APENAS O JSON, SEM EXPLICAÇÕES ADICIONAIS.`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
