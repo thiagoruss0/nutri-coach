@@ -54,19 +54,59 @@ export function WeightProjectionChart({
 }: WeightProjectionChartProps) {
   const { config } = useUserConfiguration();
 
-  // Calculate weekly weight change based on TDEE and deficit
+  // Calculate weekly weight change based on target direction and TDEE
   const weeklyChange = useMemo(() => {
-    if (!config?.use_tdee_based_targets || !config.tdee || !config.deficit_percentage) {
-      // Default estimate: 0.5 kg/week for cut, +0.25 kg/week for gain
-      const isGaining = targetWeight > currentWeight;
-      return isGaining ? 0.25 : -0.5;
+    const isGaining = targetWeight > currentWeight;
+    const weightDiff = Math.abs(targetWeight - currentWeight);
+    
+    // Se a diferença é muito pequena (< 0.3kg), considerar como manutenção
+    if (weightDiff < 0.3) {
+      return 0;
     }
     
-    const targetCalories = config.tdee * (1 - config.deficit_percentage / 100);
-    const dailyDeficit = config.tdee - targetCalories;
-    const weeklyDeficit = dailyDeficit * 7;
-    // ~7700 kcal = 1kg of fat
-    return -(weeklyDeficit / 7700);
+    // Se tem TDEE configurado, usar para cálculo baseado em calorias
+    if (config?.use_tdee_based_targets && config.tdee) {
+      if (isGaining) {
+        // Para ganho: superávit de ~10% para ganho saudável
+        const surplusPercentage = 0.10;
+        const dailySurplus = config.tdee * surplusPercentage;
+        const weeklySurplus = dailySurplus * 7;
+        return weeklySurplus / 7700; // Positivo para ganho
+      } else {
+        // Para perda: usar deficit_percentage configurado
+        // CORREÇÃO: deficit_percentage já está em decimal (0.225 = 22.5%)
+        const deficitPct = config.deficit_percentage || 0.20;
+        const dailyDeficit = config.tdee * deficitPct;
+        const weeklyDeficit = dailyDeficit * 7;
+        return -(weeklyDeficit / 7700); // Negativo para perda
+      }
+    }
+    
+    // Fallback padrão baseado na direção
+    return isGaining ? 0.25 : -0.5;
+  }, [config, targetWeight, currentWeight]);
+
+  // Verificar consistência entre goal e target
+  const goalMismatch = useMemo(() => {
+    if (!config) return null;
+    
+    const isGaining = targetWeight > currentWeight;
+    const isLosing = targetWeight < currentWeight;
+    const diff = Math.abs(targetWeight - currentWeight);
+    
+    if (diff < 0.5) return null; // Próximo o suficiente
+    
+    if (config.goal === 'CUT' && isGaining) {
+      return 'Sua meta é perder peso (CUT), mas o peso alvo é maior que o atual.';
+    }
+    if (config.goal === 'GANHO' && isLosing) {
+      return 'Sua meta é ganhar peso (GANHO), mas o peso alvo é menor que o atual.';
+    }
+    if (config.goal === 'MANTER' && diff > 2) {
+      return `Sua fase é MANTER, mas há uma diferença de ${diff.toFixed(1)}kg até a meta. Considere mudar para ${isGaining ? 'GANHO' : 'CUT'}.`;
+    }
+    
+    return null;
   }, [config, targetWeight, currentWeight]);
 
   // Generate projection data
@@ -259,6 +299,21 @@ export function WeightProjectionChart({
               <div>
                 <span className="text-muted-foreground">Semanas necessárias:</span>
                 <span className="ml-2 font-medium">{deadlineAnalysis.weeksToGoal}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Goal Mismatch Alert */}
+        {goalMismatch && (
+          <div className="p-3 rounded-lg bg-warning/10 border border-warning/30 text-sm">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-warning mt-0.5 shrink-0" />
+              <div>
+                <p className="text-foreground">{goalMismatch}</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Ajuste seu objetivo nas Configurações para uma projeção mais precisa.
+                </p>
               </div>
             </div>
           </div>
