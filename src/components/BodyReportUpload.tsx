@@ -1,38 +1,27 @@
 import { useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Upload, FileImage, Loader2, CheckCircle, AlertCircle, X } from 'lucide-react';
+import { Upload, FileImage, Loader2, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
-
-interface ExtractedData {
-  report_source: string | null;
-  date: string | null;
-  weight: number | null;
-  body_fat_percentage: number | null;
-  skeletal_muscle_mass: number | null;
-  muscle_mass: number | null;
-  body_water: number | null;
-  protein_mass: number | null;
-  mineral_mass: number | null;
-  bmi: number | null;
-  bmr: number | null;
-  visceral_fat_level: number | null;
-  inbody_score: number | null;
-}
+import { validateExtractedData, type ExtractedData, type ValidationResult } from '@/utils/bodyReportValidation';
 
 interface BodyReportUploadProps {
-  onDataExtracted: (data: ExtractedData, filePath: string) => void;
+  onDataExtracted: (data: ExtractedData, filePath: string, validationWarnings?: string[]) => void;
   onCancel: () => void;
 }
+
+const MAX_RETRIES = 2;
+const RETRY_DELAY = 1500;
 
 export function BodyReportUpload({ onDataExtracted, onCancel }: BodyReportUploadProps) {
   const { user } = useAuth();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const [status, setStatus] = useState<'idle' | 'uploading' | 'analyzing' | 'success' | 'error'>('idle');
+  const [status, setStatus] = useState<'idle' | 'uploading' | 'analyzing' | 'retrying' | 'validating' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -55,6 +44,7 @@ export function BodyReportUpload({ onDataExtracted, onCancel }: BodyReportUpload
     setFile(selectedFile);
     setStatus('idle');
     setErrorMessage(null);
+    setRetryCount(0);
 
     // Create preview for images
     if (selectedFile.type.startsWith('image/')) {
@@ -66,11 +56,63 @@ export function BodyReportUpload({ onDataExtracted, onCancel }: BodyReportUpload
     }
   };
 
+  const analyzeWithRetry = async (base64: string, mimeType: string): Promise<{ data: ExtractedData; validation: ValidationResult }> => {
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        if (attempt > 0) {
+          setStatus('retrying');
+          setRetryCount(attempt);
+          await new Promise(r => setTimeout(r, RETRY_DELAY));
+        }
+
+        setStatus('analyzing');
+
+        const { data, error } = await supabase.functions.invoke('analyze-body-report', {
+          body: {
+            imageBase64: base64,
+            mimeType: mimeType,
+          },
+        });
+
+        if (error) {
+          throw new Error(error.message || 'Erro ao analisar o relatório');
+        }
+
+        if (!data.success) {
+          throw new Error(data.error || 'Falha na análise');
+        }
+
+        // Validate extracted data
+        setStatus('validating');
+        const validation = validateExtractedData(data.data);
+
+        if (!validation.isValid && attempt < MAX_RETRIES) {
+          // If validation failed and we have retries left, try again
+          throw new Error('Dados extraídos fora do range esperado');
+        }
+
+        return { data: validation.correctedData, validation };
+      } catch (error) {
+        lastError = error instanceof Error ? error : new Error('Erro desconhecido');
+        console.error(`Attempt ${attempt + 1} failed:`, lastError.message);
+        
+        if (attempt === MAX_RETRIES) {
+          throw lastError;
+        }
+      }
+    }
+
+    throw lastError || new Error('Falha após todas as tentativas');
+  };
+
   const handleAnalyze = async () => {
     if (!file || !user) return;
 
     setStatus('uploading');
     setErrorMessage(null);
+    setRetryCount(0);
 
     try {
       // Upload file to storage
@@ -85,32 +127,22 @@ export function BodyReportUpload({ onDataExtracted, onCancel }: BodyReportUpload
         throw new Error('Erro ao fazer upload do arquivo');
       }
 
-      setStatus('analyzing');
-
       // Convert file to base64 for AI analysis
       const base64 = await fileToBase64(file);
 
-      // Call edge function to analyze
-      const { data, error } = await supabase.functions.invoke('analyze-body-report', {
-        body: {
-          imageBase64: base64,
-          mimeType: file.type,
-        },
-      });
-
-      if (error) {
-        throw new Error(error.message || 'Erro ao analisar o relatório');
-      }
-
-      if (!data.success) {
-        throw new Error(data.error || 'Falha na análise');
-      }
+      // Analyze with retry logic
+      const { data: extractedData, validation } = await analyzeWithRetry(base64, file.type);
 
       setStatus('success');
-      toast.success('Relatório analisado com sucesso!');
+      
+      if (validation.warnings.length > 0) {
+        toast.success('Relatório analisado! Verifique os avisos.');
+      } else {
+        toast.success('Relatório analisado com sucesso!');
+      }
 
-      // Pass extracted data to parent
-      onDataExtracted(data.data, fileName);
+      // Pass extracted data and warnings to parent
+      onDataExtracted(extractedData, fileName, validation.warnings);
     } catch (error) {
       console.error('Error:', error);
       setStatus('error');
@@ -137,7 +169,10 @@ export function BodyReportUpload({ onDataExtracted, onCancel }: BodyReportUpload
     switch (status) {
       case 'uploading':
       case 'analyzing':
+      case 'validating':
         return <Loader2 className="w-8 h-8 text-primary animate-spin" />;
+      case 'retrying':
+        return <RefreshCw className="w-8 h-8 text-warning animate-spin" />;
       case 'success':
         return <CheckCircle className="w-8 h-8 text-success" />;
       case 'error':
@@ -152,7 +187,11 @@ export function BodyReportUpload({ onDataExtracted, onCancel }: BodyReportUpload
       case 'uploading':
         return 'Enviando arquivo...';
       case 'analyzing':
-        return 'Analisando com IA...';
+        return retryCount > 0 ? `Analisando com IA... (tentativa ${retryCount + 1}/${MAX_RETRIES + 1})` : 'Analisando com IA...';
+      case 'retrying':
+        return `Tentando novamente... (${retryCount + 1}/${MAX_RETRIES + 1})`;
+      case 'validating':
+        return 'Validando dados...';
       case 'success':
         return 'Análise concluída!';
       case 'error':
@@ -162,12 +201,13 @@ export function BodyReportUpload({ onDataExtracted, onCancel }: BodyReportUpload
     }
   };
 
+  const isProcessing = status === 'uploading' || status === 'analyzing' || status === 'retrying' || status === 'validating';
+
   return (
     <div className="space-y-4">
-
       <Card 
         className="border-2 border-dashed cursor-pointer hover:border-primary/50 transition-colors"
-        onClick={() => fileInputRef.current?.click()}
+        onClick={() => !isProcessing && fileInputRef.current?.click()}
       >
         <CardContent className="py-8 flex flex-col items-center justify-center text-center">
           {preview ? (
@@ -182,9 +222,15 @@ export function BodyReportUpload({ onDataExtracted, onCancel }: BodyReportUpload
             </div>
           )}
           
-          <p className="text-sm text-muted-foreground mb-2">
+          <p className={`text-sm mb-2 ${status === 'retrying' ? 'text-warning' : 'text-muted-foreground'}`}>
             {getStatusText()}
           </p>
+
+          {status === 'retrying' && (
+            <p className="text-xs text-muted-foreground mb-2">
+              A primeira tentativa não conseguiu extrair todos os dados
+            </p>
+          )}
           
           {!file && (
             <>
@@ -209,15 +255,15 @@ export function BodyReportUpload({ onDataExtracted, onCancel }: BodyReportUpload
       />
 
       <div className="flex gap-2">
-        <Button variant="outline" onClick={onCancel} className="flex-1">
+        <Button variant="outline" onClick={onCancel} className="flex-1" disabled={isProcessing}>
           Cancelar
         </Button>
         <Button
           onClick={handleAnalyze}
-          disabled={!file || status === 'uploading' || status === 'analyzing'}
+          disabled={!file || isProcessing}
           className="flex-1 gradient-primary"
         >
-          {status === 'uploading' || status === 'analyzing' ? (
+          {isProcessing ? (
             <>
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               Processando...

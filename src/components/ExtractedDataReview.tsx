@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { CheckCircle, Edit2 } from 'lucide-react';
+import { CheckCircle, Edit2, AlertTriangle } from 'lucide-react';
 import { format } from 'date-fns';
 
 interface ExtractedData {
@@ -25,12 +25,13 @@ interface ExtractedData {
 
 interface ExtractedDataReviewProps {
   data: ExtractedData;
+  validationWarnings?: string[];
   onConfirm: (data: ExtractedData) => void;
   onCancel: () => void;
   saving: boolean;
 }
 
-export function ExtractedDataReview({ data, onConfirm, onCancel, saving }: ExtractedDataReviewProps) {
+export function ExtractedDataReview({ data, validationWarnings = [], onConfirm, onCancel, saving }: ExtractedDataReviewProps) {
   const [editedData, setEditedData] = useState<ExtractedData>({
     ...data,
     date: data.date || format(new Date(), 'yyyy-MM-dd'),
@@ -72,6 +73,20 @@ export function ExtractedDataReview({ data, onConfirm, onCancel, saving }: Extra
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        {validationWarnings.length > 0 && (
+          <div className="bg-warning/10 border border-warning/30 rounded-lg p-3">
+            <p className="text-sm font-medium text-warning flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4" />
+              Avisos de validação:
+            </p>
+            <ul className="text-xs text-muted-foreground mt-2 space-y-1">
+              {validationWarnings.map((warning, i) => (
+                <li key={i}>• {warning}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <div className="flex items-center justify-between mb-2">
           <p className="text-sm text-muted-foreground">
             {filledFields.length} campos detectados
