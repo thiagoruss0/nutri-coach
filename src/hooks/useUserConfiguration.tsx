@@ -181,8 +181,8 @@ export function useUserConfiguration() {
     }
   };
 
-  const updateConfig = async (updates: Partial<UserConfiguration>) => {
-    if (!user || !config) return;
+  const updateConfig = async (updates: Partial<UserConfiguration>): Promise<{ success: boolean; error?: string }> => {
+    if (!user || !config) return { success: false, error: 'No user or config' };
 
     try {
       const { data, error } = await supabase
@@ -194,8 +194,10 @@ export function useUserConfiguration() {
 
       if (error) throw error;
       setConfig(data as UserConfiguration);
+      return { success: true };
     } catch (err: any) {
       setError(err.message);
+      return { success: false, error: err.message };
     }
   };
 
