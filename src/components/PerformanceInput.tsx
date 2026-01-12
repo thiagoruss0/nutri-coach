@@ -44,11 +44,18 @@ export function PerformanceInput({ date, isTrainingDay }: PerformanceInputProps)
   const handleSave = async () => {
     setSaving(true);
     try {
-      await upsertLog(strength, fatigue);
-      setHasChanges(false);
-      toast.success('Performance registrada!');
-    } catch {
-      toast.error('Erro ao salvar');
+      const result = await upsertLog(strength, fatigue);
+      // Only show success if we got a result (not aborted)
+      if (result) {
+        setHasChanges(false);
+        toast.success('Performance registrada!');
+      }
+    } catch (err) {
+      const errorMessage = (err as Error)?.message || '';
+      // Only show error toast if it's not an abort error
+      if (!errorMessage.toLowerCase().includes('abort')) {
+        toast.error('Erro ao salvar');
+      }
     } finally {
       setSaving(false);
     }
