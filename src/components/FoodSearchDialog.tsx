@@ -73,7 +73,7 @@ export function FoodSearchDialog({
   onSelectFood,
   mealLabel,
 }: FoodSearchDialogProps) {
-  const { foods, loading, searchFoods } = useFoods();
+  const { foods, loading, error, searchFoods } = useFoods();
   const [query, setQuery] = useState('');
   const [selectedFood, setSelectedFood] = useState<Food | null>(null);
   const [grams, setGrams] = useState(100);
@@ -121,13 +121,15 @@ export function FoodSearchDialog({
     }
   }, [selectedFood, effectiveGrams, onSelectFood, onOpenChange, isAdding]);
 
-  const handleClose = () => {
-    setSelectedFood(null);
-    setQuery('');
-    setGrams(100);
-    setUnits(1);
-    setInputMode('grams');
-    onOpenChange(false);
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setSelectedFood(null);
+      setQuery('');
+      setGrams(100);
+      setUnits(1);
+      setInputMode('grams');
+    }
+    onOpenChange(nextOpen);
   };
 
   // Calculate multiplier based on effective grams vs serving size
@@ -143,7 +145,7 @@ export function FoodSearchDialog({
   const showModeToggle = selectedFood && hasNaturalUnit(selectedFood);
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-md max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -171,7 +173,7 @@ export function FoodSearchDialog({
 
             {/* Results List */}
             <div className="flex flex-col min-h-0 flex-1">
-              {query.length >= 2 && foods.length > 0 && (
+              {query.length >= 2 && foods.length > 0 && !loading && (
                 <p className="text-xs text-muted-foreground mb-2">
                   {foods.length} resultado{foods.length !== 1 ? 's' : ''} encontrado{foods.length !== 1 ? 's' : ''}
                 </p>
@@ -181,7 +183,16 @@ export function FoodSearchDialog({
                   <div className="py-8 text-center text-muted-foreground text-sm">
                     Digite pelo menos 2 caracteres para buscar
                   </div>
-                ) : foods.length === 0 && !loading ? (
+                ) : error ? (
+                  <div className="py-8 text-center text-destructive text-sm">
+                    Erro ao buscar alimentos. Tente novamente.
+                  </div>
+                ) : loading ? (
+                  <div className="py-8 text-center text-muted-foreground text-sm">
+                    <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
+                    Buscando alimentos...
+                  </div>
+                ) : foods.length === 0 ? (
                   <div className="py-8 text-center text-muted-foreground text-sm">
                     Nenhum alimento encontrado
                   </div>

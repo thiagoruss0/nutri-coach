@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 
@@ -52,13 +52,18 @@ export function useFoods() {
   const [foods, setFoods] = useState<Food[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
 
   const searchFoods = useCallback(async (query: string): Promise<Food[]> => {
     if (!query || query.length < 2) {
       setFoods([]);
+      setLoading(false);
       return [];
     }
 
+    // Increment request ID to track latest request
+    const currentRequestId = ++requestIdRef.current;
+    
     setLoading(true);
     setError(null);
 
@@ -80,6 +85,12 @@ export function useFoods() {
 
       const { data, error: searchError } = await queryBuilder;
 
+      // Only update state if this is still the latest request
+      if (currentRequestId !== requestIdRef.current) {
+        console.log(`Ignoring stale search response for "${query}"`);
+        return [];
+      }
+
       if (searchError) {
         console.error('Food search error:', searchError);
         throw searchError;
@@ -90,11 +101,17 @@ export function useFoods() {
       setFoods(results);
       return results;
     } catch (err: any) {
-      console.error('Food search failed:', err);
-      setError(err.message);
+      // Only update error state if this is still the latest request
+      if (currentRequestId === requestIdRef.current) {
+        console.error('Food search failed:', err);
+        setError(err.message);
+      }
       return [];
     } finally {
-      setLoading(false);
+      // Only update loading state if this is still the latest request
+      if (currentRequestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [user]);
 
