@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 
@@ -12,20 +12,35 @@ export interface PerformanceLog {
   created_at: string;
 }
 
+const isAbortError = (err: unknown): boolean => {
+  const message = (err as Error)?.message || '';
+  return message.toLowerCase().includes('abort');
+};
+
 export function usePerformanceLogs(date: string) {
   const { user } = useAuth();
   const [log, setLog] = useState<PerformanceLog | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const fetchLog = useCallback(async () => {
     if (!user) {
-      setLoading(false);
+      if (isMountedRef.current) setLoading(false);
       return;
     }
 
-    setLoading(true);
-    setError(null);
+    if (isMountedRef.current) {
+      setLoading(true);
+      setError(null);
+    }
 
     try {
       const { data, error: fetchError } = await supabase
@@ -35,13 +50,24 @@ export function usePerformanceLogs(date: string) {
         .eq('date', date)
         .maybeSingle();
 
-      if (fetchError) throw fetchError;
-      setLog(data as PerformanceLog | null);
+      if (fetchError) {
+        if (isAbortError(fetchError)) return;
+        throw fetchError;
+      }
+      
+      if (isMountedRef.current) {
+        setLog(data as PerformanceLog | null);
+      }
     } catch (err) {
+      if (isAbortError(err)) return;
       console.error('Error fetching performance log:', err);
-      setError(err as Error);
+      if (isMountedRef.current) {
+        setError(err as Error);
+      }
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) {
+        setLoading(false);
+      }
     }
   }, [user, date]);
 
@@ -70,12 +96,21 @@ export function usePerformanceLogs(date: string) {
         .select()
         .single();
 
-      if (upsertError) throw upsertError;
-      setLog(data as PerformanceLog);
+      if (upsertError) {
+        if (isAbortError(upsertError)) return;
+        throw upsertError;
+      }
+      
+      if (isMountedRef.current) {
+        setLog(data as PerformanceLog);
+      }
       return data;
     } catch (err) {
+      if (isAbortError(err)) return;
       console.error('Error upserting performance log:', err);
-      setError(err as Error);
+      if (isMountedRef.current) {
+        setError(err as Error);
+      }
       throw err;
     }
   };
