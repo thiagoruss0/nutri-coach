@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useFoods, Food, calcPercentVD } from '@/hooks/useFoods';
+import { cn } from '@/lib/utils';
 
 interface FoodSearchDialogProps {
   open: boolean;
@@ -18,6 +19,53 @@ interface FoodSearchDialogProps {
   onSelectFood: (food: Food, quantity: number) => Promise<void> | void;
   mealLabel?: string;
 }
+
+// Detecta se serving_description indica unidade contável
+const hasNaturalUnit = (food: Food): boolean => {
+  const desc = food.serving_description?.toLowerCase() || '';
+  return desc.includes('unidade') || 
+         desc.includes('fatia') || 
+         desc.includes('colher') || 
+         desc.includes('xícara') ||
+         desc.includes('copo') ||
+         desc.includes('clara') ||
+         desc.includes('gema') ||
+         desc.includes('scoop') ||
+         desc.includes('sachê') ||
+         desc.includes('porção');
+};
+
+// Extrai a unidade do serving_description
+const getUnitLabel = (food: Food): string => {
+  const desc = food.serving_description?.toLowerCase() || '';
+  if (desc.includes('unidade')) return 'unidade(s)';
+  if (desc.includes('fatia')) return 'fatia(s)';
+  if (desc.includes('colher')) return 'colher(es)';
+  if (desc.includes('xícara')) return 'xícara(s)';
+  if (desc.includes('copo')) return 'copo(s)';
+  if (desc.includes('clara')) return 'clara(s)';
+  if (desc.includes('gema')) return 'gema(s)';
+  if (desc.includes('scoop')) return 'scoop(s)';
+  if (desc.includes('sachê')) return 'sachê(s)';
+  if (desc.includes('porção')) return 'porção(ões)';
+  return 'porção(ões)';
+};
+
+// Extrai o label singular para exibição
+const getUnitLabelSingular = (food: Food): string => {
+  const desc = food.serving_description?.toLowerCase() || '';
+  if (desc.includes('unidade')) return 'unidade';
+  if (desc.includes('fatia')) return 'fatia';
+  if (desc.includes('colher')) return 'colher';
+  if (desc.includes('xícara')) return 'xícara';
+  if (desc.includes('copo')) return 'copo';
+  if (desc.includes('clara')) return 'clara';
+  if (desc.includes('gema')) return 'gema';
+  if (desc.includes('scoop')) return 'scoop';
+  if (desc.includes('sachê')) return 'sachê';
+  if (desc.includes('porção')) return 'porção';
+  return 'porção';
+};
 
 export function FoodSearchDialog({
   open,
@@ -30,6 +78,8 @@ export function FoodSearchDialog({
   const [selectedFood, setSelectedFood] = useState<Food | null>(null);
   const [grams, setGrams] = useState(100);
   const [isAdding, setIsAdding] = useState(false);
+  const [inputMode, setInputMode] = useState<'grams' | 'units'>('grams');
+  const [units, setUnits] = useState(1);
 
   // Debounced search
   useEffect(() => {
@@ -43,33 +93,45 @@ export function FoodSearchDialog({
 
   const handleSelectFood = useCallback((food: Food) => {
     setSelectedFood(food);
+    const hasUnit = hasNaturalUnit(food);
+    setInputMode(hasUnit ? 'units' : 'grams');
+    setUnits(1);
     setGrams(food.serving_size || 100);
   }, []);
+
+  // Calcula gramas baseado no modo
+  const effectiveGrams = selectedFood 
+    ? (inputMode === 'units' ? units * selectedFood.serving_size : grams)
+    : 0;
 
   const handleConfirmAdd = useCallback(async () => {
     if (selectedFood && !isAdding) {
       setIsAdding(true);
       try {
-        await onSelectFood(selectedFood, grams);
+        await onSelectFood(selectedFood, effectiveGrams);
         setSelectedFood(null);
         setQuery('');
         setGrams(100);
+        setUnits(1);
+        setInputMode('grams');
         onOpenChange(false);
       } finally {
         setIsAdding(false);
       }
     }
-  }, [selectedFood, grams, onSelectFood, onOpenChange, isAdding]);
+  }, [selectedFood, effectiveGrams, onSelectFood, onOpenChange, isAdding]);
 
   const handleClose = () => {
     setSelectedFood(null);
     setQuery('');
     setGrams(100);
+    setUnits(1);
+    setInputMode('grams');
     onOpenChange(false);
   };
 
-  // Calculate multiplier based on grams vs serving size
-  const multiplier = selectedFood ? grams / selectedFood.serving_size : 1;
+  // Calculate multiplier based on effective grams vs serving size
+  const multiplier = selectedFood ? effectiveGrams / selectedFood.serving_size : 1;
   
   const calculatedMacros = selectedFood ? {
     calories: Math.round(selectedFood.calories * multiplier),
@@ -77,6 +139,8 @@ export function FoodSearchDialog({
     carbs: Math.round(selectedFood.carbs_grams * multiplier * 10) / 10,
     fat: Math.round(selectedFood.fat_grams * multiplier * 10) / 10,
   } : null;
+
+  const showModeToggle = selectedFood && hasNaturalUnit(selectedFood);
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -175,40 +239,109 @@ export function FoodSearchDialog({
                 </Button>
               </div>
 
-              {/* Quantity Selector - Grams */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Quantidade (gramas)</label>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => setGrams(Math.max(1, grams - 10))}
-                    disabled={grams <= 1}
+              {/* Mode Toggle (Units vs Grams) */}
+              {showModeToggle && (
+                <div className="flex rounded-lg border p-1 bg-muted">
+                  <button
+                    className={cn(
+                      "flex-1 px-3 py-1.5 text-sm rounded-md transition-colors",
+                      inputMode === 'units' 
+                        ? "bg-background shadow-sm font-medium" 
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                    onClick={() => setInputMode('units')}
                   >
-                    -
-                  </Button>
-                  <Input
-                    type="number"
-                    value={grams}
-                    onChange={(e) => setGrams(Math.max(1, parseInt(e.target.value) || 1))}
-                    className="w-24 text-center"
-                    step={1}
-                    min={1}
-                  />
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => setGrams(grams + 10)}
+                    {getUnitLabelSingular(selectedFood).charAt(0).toUpperCase() + getUnitLabelSingular(selectedFood).slice(1)}(s)
+                  </button>
+                  <button
+                    className={cn(
+                      "flex-1 px-3 py-1.5 text-sm rounded-md transition-colors",
+                      inputMode === 'grams' 
+                        ? "bg-background shadow-sm font-medium" 
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                    onClick={() => setInputMode('grams')}
                   >
-                    +
-                  </Button>
-                  <span className="text-sm text-muted-foreground">
-                    {selectedFood.serving_unit}
-                  </span>
+                    Gramas
+                  </button>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Porção padrão: {selectedFood.serving_size}{selectedFood.serving_unit}
-                </p>
+              )}
+
+              {/* Quantity Selector */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Quantidade {inputMode === 'units' ? `(${getUnitLabel(selectedFood)})` : '(gramas)'}
+                </label>
+                
+                {inputMode === 'units' ? (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => setUnits(Math.max(1, units - 1))}
+                        disabled={units <= 1}
+                      >
+                        -
+                      </Button>
+                      <Input
+                        type="number"
+                        value={units}
+                        onChange={(e) => setUnits(Math.max(1, parseInt(e.target.value) || 1))}
+                        className="w-24 text-center"
+                        step={1}
+                        min={1}
+                      />
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => setUnits(units + 1)}
+                      >
+                        +
+                      </Button>
+                      <span className="text-sm text-muted-foreground">
+                        {getUnitLabel(selectedFood)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      = {effectiveGrams}g ({units} × {selectedFood.serving_size}g cada)
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => setGrams(Math.max(1, grams - 10))}
+                        disabled={grams <= 1}
+                      >
+                        -
+                      </Button>
+                      <Input
+                        type="number"
+                        value={grams}
+                        onChange={(e) => setGrams(Math.max(1, parseInt(e.target.value) || 1))}
+                        className="w-24 text-center"
+                        step={1}
+                        min={1}
+                      />
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => setGrams(grams + 10)}
+                      >
+                        +
+                      </Button>
+                      <span className="text-sm text-muted-foreground">
+                        {selectedFood.serving_unit}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Porção padrão: {selectedFood.serving_size}{selectedFood.serving_unit}
+                    </p>
+                  </>
+                )}
               </div>
 
               {/* Calculated Macros Preview */}
