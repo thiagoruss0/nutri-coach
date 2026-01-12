@@ -3,6 +3,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { Target, Trophy, TrendingDown, Flame, Clock, BarChart3 } from 'lucide-react';
+import { ConfettiCelebration } from '@/components/ConfettiCelebration';
 
 const ICON_MAP = {
   '🎯': Target,
@@ -16,10 +17,19 @@ const ICON_MAP = {
 export function GoalAlertsCard() {
   const { alerts, hasGoalAlerts } = useGoalAlerts();
 
+  // Verificar se há alguma meta alcançada para disparar confetti
+  const hasReachedGoal = alerts.some(
+    alert => alert.type === 'weight_reached' || alert.type === 'body_fat_reached'
+  );
+
   if (!hasGoalAlerts) return null;
 
   return (
-    <div className="space-y-3">
+    <>
+      {/* Dispara confetti quando meta é alcançada */}
+      <ConfettiCelebration trigger={hasReachedGoal} type="epic" storageKey="goal_reached" />
+      
+      <div className="space-y-3">
       {alerts.map((alert) => {
         const IconComponent = ICON_MAP[alert.icon] || Target;
         const isReached = alert.type === 'weight_reached' || alert.type === 'body_fat_reached';
@@ -67,6 +77,7 @@ export function GoalAlertsCard() {
           </Card>
         );
       })}
-    </div>
+      </div>
+    </>
   );
 }
