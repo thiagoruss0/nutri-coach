@@ -346,24 +346,43 @@ export default function Settings() {
                   </p>
                 )}
 
-                {/* Phase Suggestion Alert */}
+                {/* Phase Suggestion Alert - Destacado com animação */}
                 {targetWeight && suggestedPhase && goal !== suggestedPhase && (
-                  <div className="flex items-center gap-2 p-3 rounded-lg bg-warning/10 border border-warning/30 text-sm mt-2">
-                    <Lightbulb className="w-4 h-4 text-warning shrink-0" />
-                    <div className="flex-1">
-                      <p className="text-foreground">
-                        Sua meta sugere fase <span className="font-medium">{phaseLabels[suggestedPhase]}</span>
-                      </p>
+                  <div className="relative overflow-hidden mt-3 p-4 rounded-xl 
+                    bg-gradient-to-r from-warning/20 via-warning/10 to-accent/20 
+                    border-2 border-warning/50 
+                    animate-attention-pulse
+                    shadow-lg shadow-warning/20">
+                    
+                    {/* Fundo animado decorativo */}
+                    <div className="absolute inset-0 bg-gradient-to-r from-warning/5 to-accent/5 animate-pulse-glow pointer-events-none" />
+                    
+                    <div className="relative flex items-center gap-3">
+                      {/* Ícone com destaque */}
+                      <div className="flex-shrink-0 p-2 rounded-full bg-warning/30">
+                        <AlertTriangle className="w-5 h-5 text-warning animate-bounce-subtle" />
+                      </div>
+                      
+                      {/* Conteúdo */}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-foreground text-sm">
+                          ⚠️ Inconsistência Detectada
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          Sua meta sugere fase <span className="font-bold text-warning">{phaseLabels[suggestedPhase]}</span>
+                        </p>
+                      </div>
+                      
+                      {/* Botão de ação destacado */}
+                      <Button 
+                        size="sm" 
+                        className="bg-warning text-warning-foreground hover:bg-warning/90 font-semibold shadow-md shrink-0"
+                        onClick={applyPhaseSuggestion}
+                      >
+                        <ArrowRight className="w-4 h-4 mr-1" />
+                        Aplicar
+                      </Button>
                     </div>
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      className="text-warning hover:text-warning h-auto p-1"
-                      onClick={applyPhaseSuggestion}
-                    >
-                      <ArrowRight className="w-4 h-4 mr-1" />
-                      Aplicar
-                    </Button>
                   </div>
                 )}
               </div>
