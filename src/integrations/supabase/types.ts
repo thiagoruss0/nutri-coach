@@ -475,6 +475,8 @@ export type Database = {
           updated_at: string
           use_tdee_based_targets: boolean | null
           user_id: string
+          weight_source: string | null
+          weight_synced_at: string | null
         }
         Insert: {
           activity_level?: string | null
@@ -523,6 +525,8 @@ export type Database = {
           updated_at?: string
           use_tdee_based_targets?: boolean | null
           user_id: string
+          weight_source?: string | null
+          weight_synced_at?: string | null
         }
         Update: {
           activity_level?: string | null
@@ -571,6 +575,8 @@ export type Database = {
           updated_at?: string
           use_tdee_based_targets?: boolean | null
           user_id?: string
+          weight_source?: string | null
+          weight_synced_at?: string | null
         }
         Relationships: []
       }

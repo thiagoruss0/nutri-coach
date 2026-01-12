@@ -190,7 +190,7 @@ export default function Bioimpedance() {
       
       // Sync current weight in config
       if (result) {
-        await syncCurrentWeight(result.weight, result.date);
+        await syncCurrentWeight(result.weight, result.date, 'bioimpedance');
       }
       
       toast.success('Exame salvo com sucesso!');

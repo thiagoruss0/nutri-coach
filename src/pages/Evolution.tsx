@@ -99,7 +99,7 @@ export default function Evolution() {
       await fetchRecords();
       
       // Sync current weight in config
-      await syncCurrentWeight(weightValue, date);
+      await syncCurrentWeight(weightValue, date, 'evolution');
       
       closeDialog();
       toast.success('Registro salvo com sucesso!');
