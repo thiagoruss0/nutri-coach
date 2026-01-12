@@ -8,7 +8,9 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Slider } from '@/components/ui/slider';
-import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download, Zap, Calculator, AlertTriangle, User, RotateCcw, Percent, Clock, CheckCircle, XCircle, TrendingDown, TrendingUp, ArrowRight, Lightbulb } from 'lucide-react';
+import { Settings as SettingsIcon, Target, Utensils, Save, Check, Calendar, Bell, Moon, Info, Download, Zap, Calculator, AlertTriangle, User, RotateCcw, Percent, Clock, CheckCircle, XCircle, TrendingDown, TrendingUp, ArrowRight, Lightbulb, RefreshCw, Scale, Activity } from 'lucide-react';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { Link, useNavigate } from 'react-router-dom';
 import { ExportDataDialog } from '@/components/ExportDataDialog';
@@ -137,6 +139,10 @@ export default function Settings() {
 
   const handleSave = async () => {
     setSaving(true);
+    
+    // Check if weight was manually changed
+    const weightChanged = parseFloat(weight) !== config?.current_weight;
+    
     const result = await updateConfig({
       current_weight: parseFloat(weight) || 70,
       goal,
@@ -153,6 +159,11 @@ export default function Settings() {
       target_body_fat: targetBodyFat ? parseFloat(targetBodyFat) : null,
       goal_deadline: goalDeadline || null,
       auto_adjust_deficit: autoAdjustDeficit,
+      // Reset weight source if manually changed
+      ...(weightChanged && {
+        weight_source: 'manual' as const,
+        weight_synced_at: null
+      })
     });
     setSaving(false);
     
@@ -266,9 +277,17 @@ export default function Settings() {
               </div>
             </div>
 
-            {/* Weight */}
+            {/* Weight with sync indicator */}
             <div className="space-y-2">
-              <Label htmlFor="weight">Peso Atual (kg)</Label>
+              <Label htmlFor="weight" className="flex items-center gap-2">
+                Peso Atual (kg)
+                {config?.weight_source && config.weight_source !== 'manual' && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-secondary/20 text-secondary-foreground">
+                    <RefreshCw className="w-3 h-3" />
+                    {config.weight_source === 'evolution' ? 'Evolução' : 'Bioimpedância'}
+                  </span>
+                )}
+              </Label>
               <Input
                 id="weight"
                 type="number"
@@ -277,6 +296,12 @@ export default function Settings() {
                 onChange={(e) => setWeight(e.target.value)}
                 className="max-w-xs"
               />
+              {config?.weight_synced_at && config.weight_source !== 'manual' && (
+                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Clock className="w-3 h-3" />
+                  Sincronizado em {format(new Date(config.weight_synced_at), "dd/MM 'às' HH:mm", { locale: ptBR })}
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>

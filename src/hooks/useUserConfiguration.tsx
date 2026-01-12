@@ -53,6 +53,9 @@ export interface UserConfiguration {
   onboarding_completed: boolean;
   // Weekly checkin auto-adjust
   auto_adjust_deficit: boolean;
+  // Weight sync tracking
+  weight_source: 'evolution' | 'bioimpedance' | 'manual' | null;
+  weight_synced_at: string | null;
 }
 
 export interface PhasePreset {
@@ -130,6 +133,9 @@ const defaultConfig: Omit<UserConfiguration, 'id' | 'user_id'> = {
   onboarding_completed: false,
   // Weekly checkin auto-adjust
   auto_adjust_deficit: false,
+  // Weight sync tracking
+  weight_source: null,
+  weight_synced_at: null,
 };
 
 export function useUserConfiguration() {
@@ -329,7 +335,11 @@ export function useUserConfiguration() {
   };
 
   // Sync current weight from body_evolution
-  const syncCurrentWeight = async (newWeight: number, recordDate: string) => {
+  const syncCurrentWeight = async (
+    newWeight: number, 
+    recordDate: string,
+    source: 'evolution' | 'bioimpedance' = 'evolution'
+  ) => {
     if (!user || !config) return;
     
     // Get the latest record to ensure we're syncing with the most recent
@@ -344,7 +354,11 @@ export function useUserConfiguration() {
     // Only update if this record is the latest (or equal date)
     if (latestRecord && latestRecord.date <= recordDate) {
       if (config.current_weight !== newWeight) {
-        await updateConfig({ current_weight: newWeight });
+        await updateConfig({ 
+          current_weight: newWeight,
+          weight_source: source,
+          weight_synced_at: new Date().toISOString()
+        });
       }
     }
   };
