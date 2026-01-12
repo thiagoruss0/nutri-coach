@@ -122,6 +122,7 @@ export default function Bioimpedance() {
   const [uploadStep, setUploadStep] = useState<'upload' | 'review'>('upload');
   const [extractedData, setExtractedData] = useState<ExtractedData | null>(null);
   const [filePath, setFilePath] = useState<string | null>(null);
+  const [validationWarnings, setValidationWarnings] = useState<string[]>([]);
 
   const { data: records = [], isLoading } = useQuery({
     queryKey: ['body-evolution', user?.id],
@@ -197,11 +198,13 @@ export default function Bioimpedance() {
     setUploadStep('upload');
     setExtractedData(null);
     setFilePath(null);
+    setValidationWarnings([]);
   };
 
-  const handleDataExtracted = (data: ExtractedData, path: string) => {
+  const handleDataExtracted = (data: ExtractedData, path: string, warnings?: string[]) => {
     setExtractedData(data);
     setFilePath(path);
+    setValidationWarnings(warnings || []);
     setUploadStep('review');
   };
 
@@ -274,6 +277,7 @@ export default function Bioimpedance() {
               {uploadStep === 'review' && extractedData && (
                 <ExtractedDataReview
                   data={extractedData}
+                  validationWarnings={validationWarnings}
                   onConfirm={(data) => saveMutation.mutate(data)}
                   onCancel={() => setUploadStep('upload')}
                   saving={saveMutation.isPending}

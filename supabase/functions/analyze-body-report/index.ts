@@ -163,10 +163,47 @@ IMPORTANTE:
       }
     }
 
-    console.log("Extracted data:", extractedData);
+    console.log("Extracted data before validation:", extractedData);
+
+    // Basic backend validation and auto-correction
+    const validateAndClean = (data: any) => {
+      const cleaned = { ...data };
+
+      // Correct obviously wrong body_fat_percentage (e.g., 183 -> 18.3)
+      if (cleaned.body_fat_percentage !== null && cleaned.body_fat_percentage > 100) {
+        console.log(`Correcting body_fat_percentage from ${cleaned.body_fat_percentage} to ${cleaned.body_fat_percentage / 10}`);
+        cleaned.body_fat_percentage = cleaned.body_fat_percentage / 10;
+      }
+
+      // Remove clearly impossible values
+      if (cleaned.weight !== null && (cleaned.weight < 20 || cleaned.weight > 300)) {
+        console.log(`Removing invalid weight: ${cleaned.weight}`);
+        cleaned.weight = null;
+      }
+
+      if (cleaned.bmi !== null && (cleaned.bmi < 10 || cleaned.bmi > 60)) {
+        console.log(`Removing invalid BMI: ${cleaned.bmi}`);
+        cleaned.bmi = null;
+      }
+
+      if (cleaned.inbody_score !== null && cleaned.inbody_score > 100) {
+        console.log(`Capping inbody_score from ${cleaned.inbody_score} to 100`);
+        cleaned.inbody_score = 100;
+      }
+
+      if (cleaned.visceral_fat_level !== null && cleaned.visceral_fat_level > 50) {
+        console.log(`Removing invalid visceral_fat_level: ${cleaned.visceral_fat_level}`);
+        cleaned.visceral_fat_level = null;
+      }
+
+      return cleaned;
+    };
+
+    const cleanedData = validateAndClean(extractedData);
+    console.log("Cleaned data:", cleanedData);
 
     return new Response(
-      JSON.stringify({ success: true, data: extractedData }),
+      JSON.stringify({ success: true, data: cleanedData }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error) {
