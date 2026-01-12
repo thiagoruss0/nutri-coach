@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { AppHeader } from '@/components/AppHeader';
-import { useUserConfiguration, Phase, PHASE_PRESETS } from '@/hooks/useUserConfiguration';
+import { useUserConfiguration, Phase, PHASE_PRESETS, MACRO_RANGES } from '@/hooks/useUserConfiguration';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -589,84 +589,250 @@ export default function Settings() {
           </CardContent>
         </Card>
 
-        {/* Macros per kg */}
+        {/* Macros with Sliders - TDEE Based */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 font-display text-2xl">
               <Utensils className="w-5 h-5 text-secondary" />
-              Metas por Kg de Peso
+              Metas de Macros
             </CardTitle>
             <CardDescription>
-              Configure quantos gramas de cada macro por kg de peso corporal
+              {config?.use_tdee_based_targets && config?.tdee 
+                ? 'Ajuste proteína e gordura dentro dos ranges científicos. Carboidratos são calculados automaticamente.'
+                : 'Configure quantos gramas de cada macro por kg de peso corporal'
+              }
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="grid gap-6 sm:grid-cols-3">
-              <div className="space-y-2">
-                <Label htmlFor="protein" className="text-protein">Proteína (g/kg)</Label>
-                <Input
-                  id="protein"
-                  type="number"
-                  step="0.1"
-                  value={proteinPerKg}
-                  onChange={(e) => setProteinPerKg(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Diário: {((parseFloat(weight) || 0) * (parseFloat(proteinPerKg) || 0)).toFixed(0)}g
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="carbs" className="text-carbs flex items-center gap-2">
-                  Carboidratos (g/kg)
-                  {config?.use_tdee_based_targets && config?.tdee && (
-                    <span className="text-xs bg-accent/20 text-accent px-2 py-0.5 rounded-full font-normal">
-                      Calculado pelo TDEE
+          <CardContent className="space-y-6">
+            {/* Current Phase Ranges Info */}
+            {config?.use_tdee_based_targets && config?.tdee && (
+              <div className="p-4 rounded-lg bg-accent/10 border border-accent/30 space-y-2">
+                <div className="flex items-center gap-2 font-medium text-accent">
+                  <Activity className="w-4 h-4" />
+                  <span>Ranges da Fase {goal}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-4 text-sm">
+                  <div>
+                    <span className="text-muted-foreground">Proteína:</span>
+                    <span className="ml-1 font-medium">{MACRO_RANGES[goal].protein.min}-{MACRO_RANGES[goal].protein.max} g/kg</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Gordura:</span>
+                    <span className="ml-1 font-medium">{(MACRO_RANGES[goal].fat_pct.min * 100).toFixed(0)}-{(MACRO_RANGES[goal].fat_pct.max * 100).toFixed(0)}% cal</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Déficit:</span>
+                    <span className="ml-1 font-medium">
+                      {goal === 'GANHO' 
+                        ? `+${Math.abs(MACRO_RANGES[goal].deficit.min * 100).toFixed(0)}-${Math.abs(MACRO_RANGES[goal].deficit.max * 100).toFixed(0)}%`
+                        : goal === 'MANTER'
+                        ? `±${(MACRO_RANGES[goal].deficit.max * 100).toFixed(0)}%`
+                        : `${(MACRO_RANGES[goal].deficit.min * 100).toFixed(0)}-${(MACRO_RANGES[goal].deficit.max * 100).toFixed(0)}%`
+                      }
                     </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TDEE-based sliders */}
+            {config?.use_tdee_based_targets && config?.tdee ? (
+              <div className="space-y-8">
+                {/* Protein Slider */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-protein font-medium">Proteína</Label>
+                    <div className="text-right">
+                      <span className="font-display text-2xl text-protein">{parseFloat(proteinPerKg).toFixed(1)}</span>
+                      <span className="text-sm text-muted-foreground ml-1">g/kg</span>
+                    </div>
+                  </div>
+                  <Slider
+                    value={[parseFloat(proteinPerKg) || MACRO_RANGES[goal].protein.default]}
+                    onValueChange={(value) => setProteinPerKg(value[0].toFixed(1))}
+                    min={MACRO_RANGES[goal].protein.min}
+                    max={MACRO_RANGES[goal].protein.max}
+                    step={0.1}
+                    className="py-2"
+                  />
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>{MACRO_RANGES[goal].protein.min} g/kg</span>
+                    <span className="text-protein font-medium">
+                      Diário: {((parseFloat(weight) || 0) * (parseFloat(proteinPerKg) || 0)).toFixed(0)}g
+                    </span>
+                    <span>{MACRO_RANGES[goal].protein.max} g/kg</span>
+                  </div>
+                </div>
+
+                {/* Fat Percentage Slider */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-fat font-medium">Gorduras (% das calorias)</Label>
+                    <div className="text-right">
+                      <span className="font-display text-2xl text-fat">{(parseFloat(fatPerKg) / (config.current_weight || 70) * 9 / dailyCalories * 100 || MACRO_RANGES[goal].fat_pct.default * 100).toFixed(0)}</span>
+                      <span className="text-sm text-muted-foreground ml-1">%</span>
+                    </div>
+                  </div>
+                  {(() => {
+                    // Calculate current fat percentage of calories
+                    const currentFatGrams = parseFloat(weight) * parseFloat(fatPerKg);
+                    const currentFatCals = currentFatGrams * 9;
+                    const currentFatPct = dailyCalories > 0 ? (currentFatCals / dailyCalories) : MACRO_RANGES[goal].fat_pct.default;
+                    const clampedFatPct = Math.max(MACRO_RANGES[goal].fat_pct.min, Math.min(MACRO_RANGES[goal].fat_pct.max, currentFatPct));
+                    
+                    return (
+                      <>
+                        <Slider
+                          value={[clampedFatPct * 100]}
+                          onValueChange={(value) => {
+                            // Convert % back to g/kg
+                            const fatPct = value[0] / 100;
+                            const fatCals = dailyCalories * fatPct;
+                            const fatGrams = fatCals / 9;
+                            const fatPerKgValue = fatGrams / (parseFloat(weight) || 70);
+                            // Ensure minimum fat per kg for health
+                            const finalFatPerKg = Math.max(MACRO_RANGES[goal].fat_min_per_kg, fatPerKgValue);
+                            setFatPerKg(finalFatPerKg.toFixed(2));
+                          }}
+                          min={MACRO_RANGES[goal].fat_pct.min * 100}
+                          max={MACRO_RANGES[goal].fat_pct.max * 100}
+                          step={1}
+                          className="py-2"
+                        />
+                        <div className="flex justify-between text-xs text-muted-foreground">
+                          <span>{(MACRO_RANGES[goal].fat_pct.min * 100).toFixed(0)}%</span>
+                          <span className="text-fat font-medium">
+                            Diário: {currentFatGrams.toFixed(0)}g ({(currentFatPct * 100).toFixed(0)}%)
+                          </span>
+                          <span>{(MACRO_RANGES[goal].fat_pct.max * 100).toFixed(0)}%</span>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+
+                {/* Carbs - Calculated Automatically */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-carbs font-medium flex items-center gap-2">
+                      Carboidratos
+                      <span className="text-xs bg-accent/20 text-accent px-2 py-0.5 rounded-full font-normal">
+                        Automático
+                      </span>
+                    </Label>
+                    <div className="text-right">
+                      <span className="font-display text-2xl text-carbs">{calculatedTdeeCarbs.toFixed(0)}</span>
+                      <span className="text-sm text-muted-foreground ml-1">g/dia</span>
+                    </div>
+                  </div>
+                  
+                  <div className="p-4 rounded-lg bg-muted/50">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Por kg de peso:</span>
+                      <span className="font-medium text-carbs">
+                        {(calculatedTdeeCarbs / (parseFloat(weight) || 70)).toFixed(1)} g/kg
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-sm mt-2">
+                      <span className="text-muted-foreground">Calorias de carbs:</span>
+                      <span className="font-medium">
+                        {(calculatedTdeeCarbs * 4).toFixed(0)} kcal ({dailyCalories > 0 ? ((calculatedTdeeCarbs * 4 / dailyCalories) * 100).toFixed(0) : 0}%)
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Warning if carbs are below minimum for CUT */}
+                  {goal === 'CUT' && (calculatedTdeeCarbs / (parseFloat(weight) || 70)) < MACRO_RANGES.CUT.carbs_min_per_kg && (
+                    <div className="p-3 rounded-lg bg-warning/10 border border-warning/30 flex items-start gap-2">
+                      <AlertTriangle className="w-5 h-5 text-warning flex-shrink-0 mt-0.5" />
+                      <div className="text-sm">
+                        <p className="font-medium text-warning">Carbs abaixo do mínimo recomendado</p>
+                        <p className="text-muted-foreground">
+                          Mínimo de {MACRO_RANGES.CUT.carbs_min_per_kg} g/kg ({(MACRO_RANGES.CUT.carbs_min_per_kg * (parseFloat(weight) || 70)).toFixed(0)}g) 
+                          é recomendado para manter energia nos treinos. Considere reduzir proteína ou gordura.
+                        </p>
+                      </div>
+                    </div>
                   )}
-                </Label>
-                <Input
-                  id="carbs"
-                  type="number"
-                  step="0.1"
-                  value={carbsPerKg}
-                  onChange={(e) => setCarbsPerKg(e.target.value)}
-                  disabled={config?.use_tdee_based_targets && !!config?.tdee}
-                  className={cn(
-                    config?.use_tdee_based_targets && config?.tdee && "bg-muted opacity-70 cursor-not-allowed"
-                  )}
-                />
-                {config?.use_tdee_based_targets && config?.tdee ? (
-                  <p className="text-xs text-accent">
-                    Diário: ~{calculatedTdeeCarbs.toFixed(0)}g (ajustado automaticamente)
+                </div>
+              </div>
+            ) : (
+              /* Traditional inputs when TDEE is not active */
+              <div className="grid gap-6 sm:grid-cols-3">
+                <div className="space-y-2">
+                  <Label htmlFor="protein" className="text-protein">Proteína (g/kg)</Label>
+                  <Input
+                    id="protein"
+                    type="number"
+                    step="0.1"
+                    value={proteinPerKg}
+                    onChange={(e) => setProteinPerKg(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Diário: {((parseFloat(weight) || 0) * (parseFloat(proteinPerKg) || 0)).toFixed(0)}g
                   </p>
-                ) : (
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="carbs" className="text-carbs">Carboidratos (g/kg)</Label>
+                  <Input
+                    id="carbs"
+                    type="number"
+                    step="0.1"
+                    value={carbsPerKg}
+                    onChange={(e) => setCarbsPerKg(e.target.value)}
+                  />
                   <p className="text-xs text-muted-foreground">
                     Diário: {((parseFloat(weight) || 0) * (parseFloat(carbsPerKg) || 0)).toFixed(0)}g
                   </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="fat" className="text-fat">Gorduras (g/kg)</Label>
+                  <Input
+                    id="fat"
+                    type="number"
+                    step="0.1"
+                    value={fatPerKg}
+                    onChange={(e) => setFatPerKg(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Diário: {((parseFloat(weight) || 0) * (parseFloat(fatPerKg) || 0)).toFixed(0)}g
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Daily totals summary */}
+            <div className="mt-6 p-4 rounded-lg bg-muted">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                  <p className="text-sm text-muted-foreground">Total de calorias diárias</p>
+                  <span className="font-display text-3xl text-foreground">
+                    {isNaN(dailyCalories) ? 0 : dailyCalories.toFixed(0)} kcal
+                  </span>
+                </div>
+                {config?.use_tdee_based_targets && config?.tdee && (
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Proteína</p>
+                      <p className="font-medium text-protein">
+                        {((parseFloat(weight) || 0) * (parseFloat(proteinPerKg) || 0) * 4).toFixed(0)} kcal
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Gordura</p>
+                      <p className="font-medium text-fat">
+                        {((parseFloat(weight) || 0) * (parseFloat(fatPerKg) || 0) * 9).toFixed(0)} kcal
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Carbs</p>
+                      <p className="font-medium text-carbs">
+                        {(calculatedTdeeCarbs * 4).toFixed(0)} kcal
+                      </p>
+                    </div>
+                  </div>
                 )}
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="fat" className="text-fat">Gorduras (g/kg)</Label>
-                <Input
-                  id="fat"
-                  type="number"
-                  step="0.1"
-                  value={fatPerKg}
-                  onChange={(e) => setFatPerKg(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Diário: {((parseFloat(weight) || 0) * (parseFloat(fatPerKg) || 0)).toFixed(0)}g
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-6 p-4 rounded-lg bg-muted">
-              <p className="text-sm text-muted-foreground">
-                Total de calorias diárias estimadas: 
-                <span className="font-display text-2xl text-foreground ml-2">
-                  {isNaN(dailyCalories) ? 0 : dailyCalories.toFixed(0)} kcal
-                </span>
-              </p>
             </div>
           </CardContent>
         </Card>

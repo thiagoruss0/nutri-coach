@@ -66,22 +66,55 @@ export interface PhasePreset {
   description: string;
 }
 
+// Ranges científicos para cada fase (valores revisados e confirmados)
+export interface MacroRange {
+  protein: { min: number; max: number; default: number }; // g/kg
+  fat_pct: { min: number; max: number; default: number }; // % das calorias totais
+  fat_min_per_kg: number; // mínimo absoluto em g/kg para saúde hormonal
+  carbs_min_per_kg: number; // mínimo de carbs para energia (especialmente CUT)
+  deficit: { min: number; max: number; default: number }; // % (positivo = déficit, negativo = superávit)
+}
+
+export const MACRO_RANGES: Record<Phase, MacroRange> = {
+  CUT: {
+    protein: { min: 2.0, max: 2.5, default: 2.2 },
+    fat_pct: { min: 0.15, max: 0.25, default: 0.20 },
+    fat_min_per_kg: 0.5,
+    carbs_min_per_kg: 1.0,
+    deficit: { min: 0.10, max: 0.30, default: 0.20 },
+  },
+  MANTER: {
+    protein: { min: 1.6, max: 2.0, default: 1.8 },
+    fat_pct: { min: 0.25, max: 0.35, default: 0.30 },
+    fat_min_per_kg: 0.5,
+    carbs_min_per_kg: 0,
+    deficit: { min: -0.05, max: 0.05, default: 0 },
+  },
+  GANHO: {
+    protein: { min: 1.8, max: 2.2, default: 2.0 },
+    fat_pct: { min: 0.20, max: 0.30, default: 0.25 },
+    fat_min_per_kg: 0.5,
+    carbs_min_per_kg: 0,
+    deficit: { min: -0.15, max: -0.05, default: -0.10 },
+  },
+};
+
 export const PHASE_PRESETS: Record<Phase, PhasePreset> = {
   CUT: {
-    protein_per_kg: 2.2,
-    carbs_per_kg: 2.8,
-    fat_per_kg: 0.8,
+    protein_per_kg: MACRO_RANGES.CUT.protein.default,
+    carbs_per_kg: 2.5, // será recalculado pelo TDEE
+    fat_per_kg: 0.8, // será recalculado pela % de gordura
     description: 'Déficit calórico para perda de gordura'
   },
   MANTER: {
-    protein_per_kg: 2.0,
+    protein_per_kg: MACRO_RANGES.MANTER.protein.default,
     carbs_per_kg: 3.5,
     fat_per_kg: 0.9,
     description: 'Manutenção e recomposição corporal'
   },
   GANHO: {
-    protein_per_kg: 2.1,
-    carbs_per_kg: 4.8,
+    protein_per_kg: MACRO_RANGES.GANHO.protein.default,
+    carbs_per_kg: 4.5,
     fat_per_kg: 0.95,
     description: 'Superávit calórico para ganho de massa'
   }
@@ -211,14 +244,26 @@ export function useUserConfiguration() {
     }
   };
 
+  // Apply phase preset - now activates TDEE automatically and applies scientific defaults
   const applyPhasePreset = async (phase: Phase) => {
+    const range = MACRO_RANGES[phase];
     const preset = PHASE_PRESETS[phase];
-    await updateConfig({
+    
+    // If TDEE is configured, activate TDEE-based calculation automatically
+    const updates: Partial<UserConfiguration> = {
       goal: phase,
-      protein_per_kg: preset.protein_per_kg,
+      protein_per_kg: range.protein.default,
       carbs_per_kg: preset.carbs_per_kg,
       fat_per_kg: preset.fat_per_kg,
-    });
+      deficit_percentage: range.deficit.default,
+    };
+    
+    // Enable TDEE-based targets if TDEE is available
+    if (config?.tdee) {
+      updates.use_tdee_based_targets = true;
+    }
+    
+    await updateConfig(updates);
   };
 
   // Check if today is a training day
