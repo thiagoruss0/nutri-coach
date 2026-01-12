@@ -99,44 +99,72 @@ export function useGoalAlerts() {
     // Weight goal alerts
     if (targetWeight && currentWeight) {
       const weightDiff = Math.abs(currentWeight - targetWeight);
+      
+      // Determinar se a meta foi realmente atingida baseado no objetivo
+      const isGoalAchieved = goal === 'CUT' 
+        ? currentWeight <= targetWeight  // Para CUT: peso deve ser menor ou igual à meta
+        : goal === 'GANHO'
+        ? currentWeight >= targetWeight  // Para GANHO: peso deve ser maior ou igual à meta
+        : weightDiff <= 0.3;             // Para MANTER: margem pequena de 300g
+      
+      // Calcular progresso baseado no objetivo
       const initialDiff = goal === 'CUT' 
         ? currentWeight - targetWeight 
-        : targetWeight - currentWeight;
+        : goal === 'GANHO'
+        ? targetWeight - currentWeight
+        : weightDiff;
       
-      if (initialDiff > 0) {
-        const progress = Math.min(100, Math.max(0, ((initialDiff - weightDiff) / initialDiff) * 100));
+      const progress = isGoalAchieved 
+        ? 100 
+        : initialDiff > 0 
+        ? Math.min(99, Math.max(0, ((initialDiff - weightDiff) / initialDiff) * 100))
+        : 0;
 
-        if (weightDiff <= 0.5) {
-          alertList.push({
-            id: 'weight_reached',
-            type: 'weight_reached',
-            title: '🏆 Meta de Peso Alcançada!',
-            message: `Parabéns! Você atingiu sua meta de ${targetWeight} kg!`,
-            progress: 100,
-            remaining: 0,
-            icon: '🏆',
-          });
-        } else if (weightDiff <= 2 || progress >= 90) {
-          alertList.push({
-            id: 'weight_close',
-            type: 'weight_close',
-            title: '🎯 Quase lá!',
-            message: `Faltam apenas ${weightDiff.toFixed(1)} kg para atingir sua meta de ${targetWeight} kg!`,
-            progress,
-            remaining: weightDiff,
-            icon: '🎯',
-          });
-        } else if (progress >= 75) {
-          alertList.push({
-            id: 'weight_progress',
-            type: 'weight_close',
-            title: '💪 Excelente progresso!',
-            message: `Você já perdeu ${(initialDiff - weightDiff).toFixed(1)} kg. Faltam ${weightDiff.toFixed(1)} kg!`,
-            progress,
-            remaining: weightDiff,
-            icon: '💪',
-          });
-        }
+      if (isGoalAchieved) {
+        // Meta realmente alcançada
+        alertList.push({
+          id: 'weight_reached',
+          type: 'weight_reached',
+          title: '🏆 Meta de Peso Alcançada!',
+          message: `Parabéns! Você atingiu sua meta de ${targetWeight} kg!`,
+          progress: 100,
+          remaining: 0,
+          icon: '🏆',
+        });
+      } else if (weightDiff <= 1) {
+        // Quase lá - a menos de 1kg da meta
+        alertList.push({
+          id: 'weight_close',
+          type: 'weight_close',
+          title: '🎯 Quase lá!',
+          message: `Faltam apenas ${weightDiff.toFixed(1)} kg para atingir sua meta de ${targetWeight} kg!`,
+          progress,
+          remaining: weightDiff,
+          icon: '🎯',
+        });
+      } else if (weightDiff <= 2 || progress >= 90) {
+        // Próximo da meta
+        alertList.push({
+          id: 'weight_close',
+          type: 'weight_close',
+          title: '🎯 Progresso excelente!',
+          message: `Faltam ${weightDiff.toFixed(1)} kg para atingir sua meta de ${targetWeight} kg!`,
+          progress,
+          remaining: weightDiff,
+          icon: '🎯',
+        });
+      } else if (progress >= 50) {
+        // Progresso significativo
+        const progressText = goal === 'CUT' ? 'perdeu' : goal === 'GANHO' ? 'ganhou' : 'ajustou';
+        alertList.push({
+          id: 'weight_progress',
+          type: 'weight_close',
+          title: '💪 Bom progresso!',
+          message: `Você já ${progressText} ${Math.abs(initialDiff - weightDiff).toFixed(1)} kg. Faltam ${weightDiff.toFixed(1)} kg!`,
+          progress,
+          remaining: weightDiff,
+          icon: '💪',
+        });
       }
     }
 
