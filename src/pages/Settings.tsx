@@ -189,10 +189,31 @@ export default function Settings() {
     );
   }
 
-  const dailyCalories = config ? 
-    (parseFloat(weight) * parseFloat(proteinPerKg) * 4) +
-    (parseFloat(weight) * parseFloat(carbsPerKg) * 4) +
-    (parseFloat(weight) * parseFloat(fatPerKg) * 9) : 0;
+  // Calculate real carbs when TDEE is active (carbs = remaining calories after protein and fat)
+  const calculatedTdeeCarbs = useMemo(() => {
+    if (!config?.use_tdee_based_targets || !config?.tdee) return 0;
+    
+    const w = parseFloat(weight) || config.current_weight;
+    const targetCalories = config.tdee * (1 - (config.deficit_percentage || 0));
+    const protein = w * (parseFloat(proteinPerKg) || config.protein_per_kg);
+    const fat = w * (parseFloat(fatPerKg) || config.fat_per_kg);
+    const carbsCalories = Math.max(0, targetCalories - (protein * 4) - (fat * 9));
+    
+    return carbsCalories / 4;
+  }, [config, weight, proteinPerKg, fatPerKg]);
+
+  // Daily calories calculation - use TDEE-based when active
+  const dailyCalories = useMemo(() => {
+    if (!config) return 0;
+    
+    if (config.use_tdee_based_targets && config.tdee) {
+      return config.tdee * (1 - (config.deficit_percentage || 0));
+    }
+    
+    return (parseFloat(weight) * parseFloat(proteinPerKg) * 4) +
+      (parseFloat(weight) * parseFloat(carbsPerKg) * 4) +
+      (parseFloat(weight) * parseFloat(fatPerKg) * 9);
+  }, [config, weight, proteinPerKg, carbsPerKg, fatPerKg]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -595,17 +616,34 @@ export default function Settings() {
                 </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="carbs" className="text-carbs">Carboidratos (g/kg)</Label>
+                <Label htmlFor="carbs" className="text-carbs flex items-center gap-2">
+                  Carboidratos (g/kg)
+                  {config?.use_tdee_based_targets && config?.tdee && (
+                    <span className="text-xs bg-accent/20 text-accent px-2 py-0.5 rounded-full font-normal">
+                      Calculado pelo TDEE
+                    </span>
+                  )}
+                </Label>
                 <Input
                   id="carbs"
                   type="number"
                   step="0.1"
                   value={carbsPerKg}
                   onChange={(e) => setCarbsPerKg(e.target.value)}
+                  disabled={config?.use_tdee_based_targets && !!config?.tdee}
+                  className={cn(
+                    config?.use_tdee_based_targets && config?.tdee && "bg-muted opacity-70 cursor-not-allowed"
+                  )}
                 />
-                <p className="text-xs text-muted-foreground">
-                  Diário: {((parseFloat(weight) || 0) * (parseFloat(carbsPerKg) || 0)).toFixed(0)}g
-                </p>
+                {config?.use_tdee_based_targets && config?.tdee ? (
+                  <p className="text-xs text-accent">
+                    Diário: ~{calculatedTdeeCarbs.toFixed(0)}g (ajustado automaticamente)
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Diário: {((parseFloat(weight) || 0) * (parseFloat(carbsPerKg) || 0)).toFixed(0)}g
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="fat" className="text-fat">Gorduras (g/kg)</Label>
