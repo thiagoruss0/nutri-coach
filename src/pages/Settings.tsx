@@ -110,7 +110,7 @@ export default function Settings() {
 
   const handleSave = async () => {
     setSaving(true);
-    await updateConfig({
+    const result = await updateConfig({
       current_weight: parseFloat(weight) || 70,
       goal,
       protein_per_kg: parseFloat(proteinPerKg) || 2.0,
@@ -128,8 +128,14 @@ export default function Settings() {
       auto_adjust_deficit: autoAdjustDeficit,
     });
     setSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    
+    if (result.success) {
+      setSaved(true);
+      toast.success('Configurações salvas com sucesso!');
+      setTimeout(() => setSaved(false), 2000);
+    } else {
+      toast.error(`Erro ao salvar: ${result.error || 'Tente novamente'}`);
+    }
   };
 
   if (loading) {
