@@ -95,6 +95,18 @@ export default {
           from: { width: "0%" },
           to: { width: "var(--progress-value)" },
         },
+        "attention-pulse": {
+          "0%, 100%": { 
+            boxShadow: "0 0 0 0 hsl(var(--warning) / 0.4)",
+          },
+          "50%": { 
+            boxShadow: "0 0 20px 4px hsl(var(--warning) / 0.2)",
+          },
+        },
+        "bounce-subtle": {
+          "0%, 100%": { transform: "translateY(0)" },
+          "50%": { transform: "translateY(-2px)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -102,6 +114,8 @@ export default {
         "pulse-glow": "pulse-glow 2s ease-in-out infinite",
         "slide-up": "slide-up 0.3s ease-out",
         "progress-fill": "progress-fill 0.5s ease-out forwards",
+        "attention-pulse": "attention-pulse 2s ease-in-out infinite",
+        "bounce-subtle": "bounce-subtle 1s ease-in-out infinite",
       },
     },
   },
