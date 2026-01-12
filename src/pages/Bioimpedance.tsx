@@ -131,7 +131,7 @@ function MetricCard({
 
 export default function Bioimpedance() {
   const { user, loading: authLoading } = useAuth();
-  const { config } = useUserConfiguration();
+  const { config, syncCurrentWeight } = useUserConfiguration();
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [uploadStep, setUploadStep] = useState<'upload' | 'review'>('upload');
@@ -159,11 +159,13 @@ export default function Bioimpedance() {
     mutationFn: async (data: ExtractedData) => {
       if (!user?.id || !data.weight) throw new Error('Dados inválidos');
       
+      const recordDate = data.date || format(new Date(), 'yyyy-MM-dd');
+      
       const { error } = await supabase
         .from('body_evolution')
         .insert({
           user_id: user.id,
-          date: data.date || format(new Date(), 'yyyy-MM-dd'),
+          date: recordDate,
           weight: data.weight,
           body_fat_percentage: data.body_fat_percentage,
           skeletal_muscle_mass: data.skeletal_muscle_mass,
@@ -180,9 +182,17 @@ export default function Bioimpedance() {
         });
       
       if (error) throw error;
+      
+      return { weight: data.weight, date: recordDate };
     },
-    onSuccess: () => {
+    onSuccess: async (result) => {
       queryClient.invalidateQueries({ queryKey: ['body-evolution'] });
+      
+      // Sync current weight in config
+      if (result) {
+        await syncCurrentWeight(result.weight, result.date);
+      }
+      
       toast.success('Exame salvo com sucesso!');
       resetDialog();
     },

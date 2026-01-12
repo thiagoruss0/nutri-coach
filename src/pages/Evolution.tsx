@@ -45,7 +45,7 @@ interface BodyEvolution {
 
 export default function Evolution() {
   const { user } = useAuth();
-  const { config } = useUserConfiguration();
+  const { config, syncCurrentWeight } = useUserConfiguration();
   const [records, setRecords] = useState<BodyEvolution[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -82,12 +82,14 @@ export default function Evolution() {
     if (!user) return;
 
     setSaving(true);
+    const weightValue = parseFloat(weight);
+    
     const { error } = await supabase
       .from('body_evolution')
       .upsert({
         user_id: user.id,
         date,
-        weight: parseFloat(weight),
+        weight: weightValue,
         body_fat_percentage: bodyFat ? parseFloat(bodyFat) : null,
         muscle_mass: muscleMass ? parseFloat(muscleMass) : null,
         notes: notes || null,
@@ -95,6 +97,10 @@ export default function Evolution() {
 
     if (!error) {
       await fetchRecords();
+      
+      // Sync current weight in config
+      await syncCurrentWeight(weightValue, date);
+      
       closeDialog();
       toast.success('Registro salvo com sucesso!');
     } else {
