@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { toast } from 'sonner';
@@ -177,6 +177,12 @@ export function useUserConfiguration() {
   const [config, setConfig] = useState<UserConfiguration | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  
+  // Debounce timer ref
+  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  // Pending updates accumulator
+  const pendingUpdatesRef = useRef<Partial<UserConfiguration>>({});
 
   useEffect(() => {
     if (!user) {
@@ -243,6 +249,49 @@ export function useUserConfiguration() {
       return { success: false, error: err.message };
     }
   };
+
+  // Debounced update for sliders - silently saves without toast
+  const updateConfigDebounced = useCallback((updates: Partial<UserConfiguration>) => {
+    if (!user || !config) return;
+
+    // Merge with pending updates
+    pendingUpdatesRef.current = { ...pendingUpdatesRef.current, ...updates };
+    
+    // Optimistically update local state immediately
+    setConfig(prev => prev ? { ...prev, ...updates } : prev);
+    
+    // Set syncing state
+    setIsSyncing(true);
+    
+    // Clear existing timer
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    
+    // Set new debounce timer
+    debounceTimerRef.current = setTimeout(async () => {
+      const updatesToSave = { ...pendingUpdatesRef.current };
+      pendingUpdatesRef.current = {};
+      
+      try {
+        const { error } = await supabase
+          .from('user_configurations')
+          .update(updatesToSave)
+          .eq('user_id', user.id);
+
+        if (error) {
+          console.error('Error saving config:', error);
+          toast.error('Erro ao salvar configuração');
+          // Revert on error by refetching
+          fetchConfig();
+        }
+      } catch (err) {
+        console.error('Error saving config:', err);
+      } finally {
+        setIsSyncing(false);
+      }
+    }, 500);
+  }, [user, config]);
 
   // Apply phase preset - now activates TDEE automatically and applies scientific defaults
   const applyPhasePreset = async (phase: Phase) => {
@@ -419,8 +468,10 @@ export function useUserConfiguration() {
   return { 
     config, 
     loading, 
-    error, 
-    updateConfig, 
+    error,
+    isSyncing,
+    updateConfig,
+    updateConfigDebounced,
     applyPhasePreset,
     isTrainingDay,
     dailyTargets, 
