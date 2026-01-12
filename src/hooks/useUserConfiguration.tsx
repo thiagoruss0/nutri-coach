@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
+import { toast } from 'sonner';
 
 export type Phase = 'CUT' | 'MANTER' | 'GANHO';
 
@@ -354,10 +355,17 @@ export function useUserConfiguration() {
     // Only update if this record is the latest (or equal date)
     if (latestRecord && latestRecord.date <= recordDate) {
       if (config.current_weight !== newWeight) {
+        const previousWeight = config.current_weight;
         await updateConfig({ 
           current_weight: newWeight,
           weight_source: source,
           weight_synced_at: new Date().toISOString()
+        });
+        
+        // Show toast notification
+        const sourceLabel = source === 'evolution' ? 'Evolução' : 'Bioimpedância';
+        toast.success(`Peso atualizado de ${sourceLabel}`, {
+          description: `${previousWeight} kg → ${newWeight} kg`,
         });
       }
     }
