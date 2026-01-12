@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Search, Plus, Loader2, Apple, X } from 'lucide-react';
+import { Search, Plus, Loader2, Apple, X, Utensils } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Label } from '@/components/ui/label';
 import { useFoods, Food, calcPercentVD } from '@/hooks/useFoods';
 import { cn } from '@/lib/utils';
 
@@ -73,13 +74,22 @@ export function FoodSearchDialog({
   onSelectFood,
   mealLabel,
 }: FoodSearchDialogProps) {
-  const { foods, loading, error, searchFoods } = useFoods();
+  const { foods, loading, error, searchFoods, addCustomFood } = useFoods();
   const [query, setQuery] = useState('');
   const [selectedFood, setSelectedFood] = useState<Food | null>(null);
   const [grams, setGrams] = useState(100);
   const [isAdding, setIsAdding] = useState(false);
   const [inputMode, setInputMode] = useState<'grams' | 'units'>('grams');
   const [units, setUnits] = useState(1);
+  const [isCreatingCustom, setIsCreatingCustom] = useState(false);
+  const [customFood, setCustomFood] = useState({
+    name: '',
+    serving_size: 100,
+    calories: 0,
+    protein_grams: 0,
+    carbs_grams: 0,
+    fat_grams: 0,
+  });
 
   // Debounced search
   useEffect(() => {
@@ -131,9 +141,52 @@ export function FoodSearchDialog({
       setGrams(100);
       setUnits(1);
       setInputMode('grams');
+      setIsCreatingCustom(false);
+      setCustomFood({
+        name: '',
+        serving_size: 100,
+        calories: 0,
+        protein_grams: 0,
+        carbs_grams: 0,
+        fat_grams: 0,
+      });
     }
     onOpenChange(nextOpen);
   };
+
+  const handleCreateAndAdd = useCallback(async () => {
+    if (!customFood.name.trim() || isAdding) return;
+    
+    setIsAdding(true);
+    try {
+      const created = await addCustomFood({
+        name: customFood.name.trim(),
+        serving_size: customFood.serving_size,
+        calories: customFood.calories,
+        protein_grams: customFood.protein_grams,
+        carbs_grams: customFood.carbs_grams,
+        fat_grams: customFood.fat_grams,
+        serving_unit: 'g',
+      });
+      
+      if (created) {
+        await onSelectFood(created, customFood.serving_size);
+        setIsCreatingCustom(false);
+        setCustomFood({
+          name: '',
+          serving_size: 100,
+          calories: 0,
+          protein_grams: 0,
+          carbs_grams: 0,
+          fat_grams: 0,
+        });
+        setQuery('');
+        onOpenChange(false);
+      }
+    } finally {
+      setIsAdding(false);
+    }
+  }, [customFood, isAdding, addCustomFood, onSelectFood, onOpenChange]);
 
   // Calculate multiplier based on effective grams vs serving size
   const multiplier = selectedFood ? effectiveGrams / selectedFood.serving_size : 1;
@@ -157,7 +210,120 @@ export function FoodSearchDialog({
           </DialogTitle>
         </DialogHeader>
 
-        {!selectedFood ? (
+        {isCreatingCustom ? (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Utensils className="h-5 w-5 text-primary" />
+                <p className="font-medium">Criar Alimento Personalizado</p>
+              </div>
+              <Button 
+                variant="ghost" 
+                size="icon"
+                onClick={() => setIsCreatingCustom(false)}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-name">Nome do alimento</Label>
+                <Input
+                  id="custom-name"
+                  placeholder="Ex: Whey Protein Isolado"
+                  value={customFood.name}
+                  onChange={(e) => setCustomFood(prev => ({ ...prev, name: e.target.value }))}
+                  autoFocus
+                />
+              </div>
+              
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-serving">Porção (g)</Label>
+                <Input
+                  id="custom-serving"
+                  type="number"
+                  placeholder="100"
+                  value={customFood.serving_size || ''}
+                  onChange={(e) => setCustomFood(prev => ({ ...prev, serving_size: parseInt(e.target.value) || 0 }))}
+                  min={1}
+                />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="custom-calories">Calorias (kcal)</Label>
+                  <Input
+                    id="custom-calories"
+                    type="number"
+                    placeholder="0"
+                    value={customFood.calories || ''}
+                    onChange={(e) => setCustomFood(prev => ({ ...prev, calories: parseInt(e.target.value) || 0 }))}
+                    min={0}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="custom-protein">Proteínas (g)</Label>
+                  <Input
+                    id="custom-protein"
+                    type="number"
+                    placeholder="0"
+                    value={customFood.protein_grams || ''}
+                    onChange={(e) => setCustomFood(prev => ({ ...prev, protein_grams: parseFloat(e.target.value) || 0 }))}
+                    min={0}
+                    step="0.1"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="custom-carbs">Carboidratos (g)</Label>
+                  <Input
+                    id="custom-carbs"
+                    type="number"
+                    placeholder="0"
+                    value={customFood.carbs_grams || ''}
+                    onChange={(e) => setCustomFood(prev => ({ ...prev, carbs_grams: parseFloat(e.target.value) || 0 }))}
+                    min={0}
+                    step="0.1"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="custom-fat">Gorduras (g)</Label>
+                  <Input
+                    id="custom-fat"
+                    type="number"
+                    placeholder="0"
+                    value={customFood.fat_grams || ''}
+                    onChange={(e) => setCustomFood(prev => ({ ...prev, fat_grams: parseFloat(e.target.value) || 0 }))}
+                    min={0}
+                    step="0.1"
+                  />
+                </div>
+              </div>
+            </div>
+            
+            <div className="flex gap-2 pt-2">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setIsCreatingCustom(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                className="flex-1"
+                onClick={handleCreateAndAdd}
+                disabled={isAdding || !customFood.name.trim()}
+              >
+                {isAdding ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Plus className="h-4 w-4 mr-2" />
+                )}
+                {isAdding ? 'Criando...' : 'Criar e Adicionar'}
+              </Button>
+            </div>
+          </div>
+        ) : !selectedFood ? (
           <>
             {/* Search Input */}
             <div className="relative">
@@ -196,8 +362,21 @@ export function FoodSearchDialog({
                     Buscando alimentos...
                   </div>
                 ) : foods.length === 0 ? (
-                  <div className="py-8 text-center text-muted-foreground text-sm">
-                    Nenhum alimento encontrado
+                  <div className="py-8 text-center space-y-4">
+                    <p className="text-muted-foreground text-sm">
+                      Nenhum alimento encontrado para "{query}"
+                    </p>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setIsCreatingCustom(true);
+                        setCustomFood(prev => ({ ...prev, name: query }));
+                      }}
+                      className="gap-2"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Criar alimento personalizado
+                    </Button>
                   </div>
                 ) : (
                   <div className="space-y-2 p-2">
