@@ -328,6 +328,27 @@ export function useUserConfiguration() {
     });
   };
 
+  // Sync current weight from body_evolution
+  const syncCurrentWeight = async (newWeight: number, recordDate: string) => {
+    if (!user || !config) return;
+    
+    // Get the latest record to ensure we're syncing with the most recent
+    const { data: latestRecord } = await supabase
+      .from('body_evolution')
+      .select('weight, date')
+      .eq('user_id', user.id)
+      .order('date', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    
+    // Only update if this record is the latest (or equal date)
+    if (latestRecord && latestRecord.date <= recordDate) {
+      if (config.current_weight !== newWeight) {
+        await updateConfig({ current_weight: newWeight });
+      }
+    }
+  };
+
   return { 
     config, 
     loading, 
@@ -341,6 +362,7 @@ export function useUserConfiguration() {
     saveTDEE,
     disableTDEE,
     updateDeficitPercentage,
+    syncCurrentWeight,
     refetch: fetchConfig 
   };
 }
