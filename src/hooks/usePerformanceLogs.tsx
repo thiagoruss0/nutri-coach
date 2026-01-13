@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
+import { syncQueue } from '@/lib/syncQueue';
 
 export interface PerformanceLog {
   id: string;
@@ -10,6 +11,33 @@ export interface PerformanceLog {
   fatigue_level: number;
   notes?: string | null;
   created_at: string;
+}
+
+const CACHE_PREFIX = 'perf_log_cache_';
+
+function getCacheKey(userId: string, date: string): string {
+  return `${CACHE_PREFIX}${userId}_${date}`;
+}
+
+function loadFromCache(userId: string, date: string): PerformanceLog | null {
+  try {
+    const cached = localStorage.getItem(getCacheKey(userId, date));
+    return cached ? JSON.parse(cached) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveToCache(userId: string, date: string, log: PerformanceLog | null) {
+  try {
+    if (log) {
+      localStorage.setItem(getCacheKey(userId, date), JSON.stringify(log));
+    } else {
+      localStorage.removeItem(getCacheKey(userId, date));
+    }
+  } catch (e) {
+    console.error('[usePerformanceLogs] Error saving to cache:', e);
+  }
 }
 
 const isAbortError = (err: unknown): boolean => {
@@ -30,6 +58,21 @@ export function usePerformanceLogs(date: string) {
       isMountedRef.current = false;
     };
   }, []);
+
+  // Load from cache first
+  useEffect(() => {
+    if (!user) {
+      setLog(null);
+      setLoading(false);
+      return;
+    }
+
+    // Load cached data immediately
+    const cached = loadFromCache(user.id, date);
+    if (cached) {
+      setLog(cached);
+    }
+  }, [user, date]);
 
   const fetchLog = useCallback(async () => {
     if (!user) {
@@ -56,7 +99,9 @@ export function usePerformanceLogs(date: string) {
       }
       
       if (isMountedRef.current) {
-        setLog(data as PerformanceLog | null);
+        const fetchedLog = data as PerformanceLog | null;
+        setLog(fetchedLog);
+        saveToCache(user.id, date, fetchedLog);
       }
     } catch (err) {
       if (isAbortError(err)) return;
@@ -78,41 +123,37 @@ export function usePerformanceLogs(date: string) {
   const upsertLog = async (strengthLevel: number, fatigueLevel: number, notes?: string) => {
     if (!user) return;
 
-    try {
-      const { data, error: upsertError } = await supabase
-        .from('performance_logs')
-        .upsert(
-          {
-            user_id: user.id,
-            date,
-            strength_level: strengthLevel,
-            fatigue_level: fatigueLevel,
-            notes: notes || null,
-          },
-          {
-            onConflict: 'user_id,date',
-          }
-        )
-        .select()
-        .single();
+    const tempId = `temp_${Date.now()}`;
+    const logData = {
+      user_id: user.id,
+      date,
+      strength_level: strengthLevel,
+      fatigue_level: fatigueLevel,
+      notes: notes || null,
+    };
 
-      if (upsertError) {
-        if (isAbortError(upsertError)) return;
-        throw upsertError;
-      }
-      
-      if (isMountedRef.current) {
-        setLog(data as PerformanceLog);
-      }
-      return data;
-    } catch (err) {
-      if (isAbortError(err)) return;
-      console.error('Error upserting performance log:', err);
-      if (isMountedRef.current) {
-        setError(err as Error);
-      }
-      throw err;
+    // 1. Optimistic update
+    const optimisticLog: PerformanceLog = {
+      id: tempId,
+      ...logData,
+      created_at: new Date().toISOString(),
+    };
+    
+    if (isMountedRef.current) {
+      setLog(optimisticLog);
+      saveToCache(user.id, date, optimisticLog);
     }
+
+    // 2. Enqueue for sync
+    syncQueue.enqueue({
+      type: 'upsert',
+      table: 'performance_logs',
+      data: logData,
+      onConflict: 'user_id,date',
+      maxRetries: 5,
+    });
+
+    return optimisticLog;
   };
 
   return {
