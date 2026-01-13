@@ -5,6 +5,9 @@ import { useAuth } from './useAuth';
 import { useUserConfiguration } from './useUserConfiguration';
 import { differenceInDays, startOfWeek, endOfWeek, subWeeks, format, addWeeks } from 'date-fns';
 import { toast } from 'sonner';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('WeeklyCheckin');
 
 export type PaceStatus = 'on_track' | 'ahead' | 'behind' | 'significantly_behind';
 
@@ -266,7 +269,7 @@ export function useWeeklyCheckin() {
       setIsProcessing(false);
     },
     onError: (error) => {
-      console.error('Error saving checkin:', error);
+      log.error('Error saving checkin:', error);
       toast.error('Erro ao salvar check-in');
       setIsProcessing(false);
     },

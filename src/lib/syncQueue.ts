@@ -1,4 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('SyncQueue');
 
 export interface QueuedOperation {
   id: string;
@@ -40,7 +43,7 @@ class SyncQueue {
     // Process queue when coming back online
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
-        console.log('[SyncQueue] Online - processing queue');
+        log.log('Online - processing queue');
         this.processQueue();
       });
     }
@@ -54,7 +57,7 @@ class SyncQueue {
         this.updateState({ pendingCount: this.queue.length });
       }
     } catch (e) {
-      console.error('[SyncQueue] Error loading from storage:', e);
+      log.error('Error loading from storage:', e);
       this.queue = [];
     }
   }
@@ -63,7 +66,7 @@ class SyncQueue {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.queue));
     } catch (e) {
-      console.error('[SyncQueue] Error saving to storage:', e);
+      log.error('Error saving to storage:', e);
     }
   }
 
@@ -146,7 +149,7 @@ class SyncQueue {
     this.isProcessing = true;
     this.updateState({ isSyncing: true });
 
-    console.log(`[SyncQueue] Processing ${this.queue.length} operations`);
+    log.log(`Processing ${this.queue.length} operations`);
 
     // Process operations in order
     while (this.queue.length > 0 && navigator.onLine) {
@@ -162,7 +165,7 @@ class SyncQueue {
         operation.retryCount++;
         
         if (operation.retryCount >= operation.maxRetries) {
-          console.error(`[SyncQueue] Max retries reached for operation ${operation.id}`);
+          log.error(`Max retries reached for operation ${operation.id}`);
           this.moveToFailedQueue(operation);
           this.queue.shift();
           this.saveToStorage();
@@ -173,7 +176,7 @@ class SyncQueue {
         } else {
           // Wait and retry
           const delay = RETRY_DELAYS[Math.min(operation.retryCount, RETRY_DELAYS.length - 1)];
-          console.log(`[SyncQueue] Retrying operation ${operation.id} in ${delay}ms`);
+          log.log(`Retrying operation ${operation.id} in ${delay}ms`);
           this.saveToStorage();
           await new Promise(resolve => setTimeout(resolve, delay));
         }
@@ -182,12 +185,12 @@ class SyncQueue {
 
     this.isProcessing = false;
     this.updateState({ isSyncing: false });
-    console.log('[SyncQueue] Processing complete');
+    log.log('Processing complete');
   }
 
   private async executeOperation(operation: QueuedOperation): Promise<boolean> {
     try {
-      console.log(`[SyncQueue] Executing ${operation.type} on ${operation.table}`);
+      log.log(`Executing ${operation.type} on ${operation.table}`);
 
       switch (operation.type) {
         case 'upsert': {
@@ -271,7 +274,7 @@ class SyncQueue {
 
       return true;
     } catch (error) {
-      console.error(`[SyncQueue] Error executing operation:`, error);
+      log.error('Error executing operation:', error);
       return false;
     }
   }
@@ -285,7 +288,7 @@ class SyncQueue {
       });
       localStorage.setItem(FAILED_QUEUE_KEY, JSON.stringify(failedQueue));
     } catch (e) {
-      console.error('[SyncQueue] Error saving to failed queue:', e);
+      log.error('Error saving to failed queue:', e);
     }
   }
 

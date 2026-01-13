@@ -1,4 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('NetworkStatus');
 
 export interface NetworkStatus {
   isOnline: boolean;
@@ -14,7 +17,7 @@ export function useNetworkStatus() {
   const [lastOnlineAt, setLastOnlineAt] = useState<Date | null>(null);
 
   const handleOnline = useCallback(() => {
-    console.log('[NetworkStatus] Online');
+    log.log('Online');
     setIsOnline(true);
     setLastOnlineAt(new Date());
     if (wasOffline) {
@@ -24,7 +27,7 @@ export function useNetworkStatus() {
   }, [wasOffline]);
 
   const handleOffline = useCallback(() => {
-    console.log('[NetworkStatus] Offline');
+    log.log('Offline');
     setIsOnline(false);
     setWasOffline(true);
   }, []);

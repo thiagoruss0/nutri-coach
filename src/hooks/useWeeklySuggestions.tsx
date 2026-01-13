@@ -3,6 +3,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { useUserConfiguration, Phase } from './useUserConfiguration';
 import { subDays, format } from 'date-fns';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('WeeklySuggestions');
 
 export type SuggestionType = 'increase' | 'decrease' | 'maintain';
 export type SuggestionPriority = 'high' | 'medium' | 'low';
@@ -183,7 +186,7 @@ export function useWeeklySuggestions() {
         avgFatigue,
       });
     } catch (err) {
-      console.error('Error fetching weekly data:', err);
+      log.error('Error fetching weekly data:', err);
     } finally {
       setLoading(false);
     }

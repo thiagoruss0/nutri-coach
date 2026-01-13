@@ -14,6 +14,9 @@ import { SearchInput } from './components/SearchInput';
 import { FoodList } from './components/FoodList';
 import { SelectedFoodDetails } from './components/SelectedFoodDetails';
 import { CustomFoodForm } from './components/CustomFoodForm';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('FoodSearch');
 
 interface FoodSearchDialogProps {
   open: boolean;
@@ -86,7 +89,7 @@ export function FoodSearchDialog({
         onOpenChange(false);
       } catch (error) {
         toast.error('Erro ao adicionar alimento. Tente novamente.');
-        console.error('Error adding food:', error);
+        log.error('Error adding food:', error);
       } finally {
         setIsAdding(false);
       }
@@ -108,7 +111,7 @@ export function FoodSearchDialog({
       }
     } catch (error) {
       toast.error('Erro ao adicionar alimento. Tente novamente.');
-      console.error('Error adding food:', error);
+      log.error('Error adding custom food:', error);
     } finally {
       setIsAdding(false);
     }

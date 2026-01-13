@@ -3,6 +3,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('ProgressPhotos');
 
 export type PhotoType = 'front' | 'side' | 'back';
 
@@ -150,7 +153,7 @@ export function useProgressPhotos() {
       setUploadProgress(0);
     },
     onError: (error) => {
-      console.error('Error uploading photo:', error);
+      log.error('Error uploading photo:', error);
       toast.error('Erro ao enviar foto');
       setUploadProgress(0);
     },
@@ -186,7 +189,7 @@ export function useProgressPhotos() {
       toast.success('Foto removida com sucesso!');
     },
     onError: (error) => {
-      console.error('Error deleting photo:', error);
+      log.error('Error deleting photo:', error);
       toast.error('Erro ao remover foto');
     },
   });

@@ -24,6 +24,9 @@ import { ptBR } from 'date-fns/locale';
 import { useState, useRef } from 'react';
 import { usePDFExport } from '@/hooks/usePDFExport';
 import { MonthlyReportPDF } from './MonthlyReportPDF';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('MonthlyReportCard');
 
 interface MonthlyReportCardProps {
   report: MonthlyReport;
@@ -76,7 +79,7 @@ export function MonthlyReportCard({ report, expanded: initialExpanded = false }:
           orientation: 'portrait'
         });
       } catch (error) {
-        console.error('Erro ao exportar PDF:', error);
+        log.error('Error exporting PDF:', error);
       }
     }
     

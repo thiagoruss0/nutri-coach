@@ -2,6 +2,9 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { syncQueue } from '@/lib/syncQueue';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('PerformanceLogs');
 
 export interface PerformanceLog {
   id: string;
@@ -28,15 +31,15 @@ function loadFromCache(userId: string, date: string): PerformanceLog | null {
   }
 }
 
-function saveToCache(userId: string, date: string, log: PerformanceLog | null) {
+function saveToCache(userId: string, date: string, logEntry: PerformanceLog | null) {
   try {
-    if (log) {
-      localStorage.setItem(getCacheKey(userId, date), JSON.stringify(log));
+    if (logEntry) {
+      localStorage.setItem(getCacheKey(userId, date), JSON.stringify(logEntry));
     } else {
       localStorage.removeItem(getCacheKey(userId, date));
     }
   } catch (e) {
-    console.error('[usePerformanceLogs] Error saving to cache:', e);
+    log.error('Error saving to cache:', e);
   }
 }
 
