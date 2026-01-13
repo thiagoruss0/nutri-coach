@@ -58,9 +58,12 @@ export function useSettingsCalculations({
       return config.tdee * (1 - (config.deficit_percentage || 0));
     }
     
-    return (parseFloat(weight) * parseFloat(proteinPerKg) * 4) +
-      (parseFloat(weight) * parseFloat(carbsPerKg) * 4) +
-      (parseFloat(weight) * parseFloat(fatPerKg) * 9);
+    const w = parseFloat(weight) || config.current_weight || 0;
+    const p = parseFloat(proteinPerKg) || config.protein_per_kg || 0;
+    const c = parseFloat(carbsPerKg) || config.carbs_per_kg || 0;
+    const f = parseFloat(fatPerKg) || config.fat_per_kg || 0;
+    
+    return (w * p * 4) + (w * c * 4) + (w * f * 9);
   }, [config, weight, proteinPerKg, carbsPerKg, fatPerKg]);
 
   return { suggestedPhase, calculatedTdeeCarbs, dailyCalories };
