@@ -62,6 +62,11 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [resettingOnboarding, setResettingOnboarding] = useState(false);
+  
+  // Weight confirmation dialog state
+  const [showWeightConfirmDialog, setShowWeightConfirmDialog] = useState(false);
+  const [existingTodayWeight, setExistingTodayWeight] = useState<number | null>(null);
+  const [pendingSaveValues, setPendingSaveValues] = useState<SettingsFormValues | null>(null);
 
   // Sync form with config when config changes
   useEffect(() => {
@@ -116,15 +121,28 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
     setValue('trainingDays', newDays);
   }, [setValue, getValues]);
 
-  const handleSave = useCallback(async () => {
-    const values = getValues();
+  // Check if there's an existing weight for today
+  const checkExistingTodayWeight = useCallback(async (): Promise<number | null> => {
+    if (!user) return null;
+    const today = format(new Date(), 'yyyy-MM-dd');
+    const { data } = await supabase
+      .from('body_evolution')
+      .select('weight')
+      .eq('user_id', user.id)
+      .eq('date', today)
+      .single();
+    return data?.weight || null;
+  }, [user]);
+
+  // The actual save logic
+  const performSave = useCallback(async (values: SettingsFormValues, skipWeightSync = false) => {
     setSaving(true);
     
     const newWeight = parseFloat(values.weight) || 70;
     const weightChanged = newWeight !== config?.current_weight;
     
-    // Se o peso mudou, também registrar na body_evolution para sincronização bidirecional
-    if (weightChanged && user) {
+    // Se o peso mudou e não está pulando sync, registrar na body_evolution
+    if (weightChanged && user && !skipWeightSync) {
       const today = format(new Date(), 'yyyy-MM-dd');
       
       await supabase
@@ -155,7 +173,7 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
       target_body_fat: values.targetBodyFat ? parseFloat(values.targetBodyFat) : null,
       goal_deadline: values.goalDeadline || null,
       auto_adjust_deficit: values.autoAdjustDeficit,
-      ...(weightChanged && {
+      ...(weightChanged && !skipWeightSync && {
         weight_source: 'manual' as const,
         weight_synced_at: new Date().toISOString()
       })
@@ -165,9 +183,7 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
     
     if (result.success) {
       setSaved(true);
-      // Invalidar queries para sincronizar em todos os componentes
       queryClient.invalidateQueries({ queryKey: ['user-configuration'] });
-      // Invalidar queries de peso para atualizar o Dashboard
       queryClient.invalidateQueries({ queryKey: ['weight-today'] });
       queryClient.invalidateQueries({ queryKey: ['weight-last'] });
       queryClient.invalidateQueries({ queryKey: ['weight-last-7-days'] });
@@ -176,7 +192,54 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
     } else {
       toast.error(`Erro ao salvar: ${result.error || 'Tente novamente'}`);
     }
-  }, [config, updateConfig, getValues, queryClient, user]);
+  }, [config, updateConfig, queryClient, user]);
+
+  const handleSave = useCallback(async () => {
+    const values = getValues();
+    const newWeight = parseFloat(values.weight) || 70;
+    const weightChanged = newWeight !== config?.current_weight;
+    
+    // Se o peso mudou, verificar se existe peso registrado hoje
+    if (weightChanged && user) {
+      const existingWeight = await checkExistingTodayWeight();
+      
+      // Se existe peso diferente hoje, mostrar confirmação
+      if (existingWeight !== null && existingWeight !== newWeight) {
+        setExistingTodayWeight(existingWeight);
+        setPendingSaveValues(values);
+        setShowWeightConfirmDialog(true);
+        return; // Aguardar confirmação do usuário
+      }
+    }
+    
+    // Continuar com save normal
+    await performSave(values);
+  }, [config, user, getValues, checkExistingTodayWeight, performSave]);
+
+  // Confirmar sobrescrita do peso
+  const confirmWeightOverwrite = useCallback(async () => {
+    if (pendingSaveValues) {
+      await performSave(pendingSaveValues);
+    }
+    setShowWeightConfirmDialog(false);
+    setPendingSaveValues(null);
+    setExistingTodayWeight(null);
+  }, [pendingSaveValues, performSave]);
+
+  // Cancelar sobrescrita - salvar sem mudar peso do dia
+  const cancelWeightOverwrite = useCallback(async () => {
+    if (pendingSaveValues && config) {
+      // Restaurar peso original antes de salvar
+      const valuesWithoutWeightChange = {
+        ...pendingSaveValues,
+        weight: config.current_weight.toString()
+      };
+      await performSave(valuesWithoutWeightChange, true);
+    }
+    setShowWeightConfirmDialog(false);
+    setPendingSaveValues(null);
+    setExistingTodayWeight(null);
+  }, [pendingSaveValues, config, performSave]);
 
   // Auto-hide saved indicator after 2 seconds
   useTimeout(() => setSaved(false), saved ? 2000 : null);
@@ -240,5 +303,14 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
     handleRestartOnboarding,
   };
 
-  return { state, actions, form };
+  // Weight confirmation dialog data
+  const weightConfirmDialog = {
+    show: showWeightConfirmDialog,
+    existingWeight: existingTodayWeight,
+    newWeight: pendingSaveValues ? parseFloat(pendingSaveValues.weight) : null,
+    onConfirm: confirmWeightOverwrite,
+    onCancel: cancelWeightOverwrite,
+  };
+
+  return { state, actions, form, weightConfirmDialog };
 }
