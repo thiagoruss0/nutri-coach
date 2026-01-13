@@ -3,6 +3,7 @@ import { Label } from '@/components/ui/label';
 import { Utensils, Activity, AlertTriangle } from 'lucide-react';
 import { MacroSlider } from '@/components/MacroSlider';
 import { Phase, MACRO_RANGES, UserConfiguration } from '@/hooks/useUserConfiguration';
+import { MacroFeasibility } from '../types';
 
 interface MacrosSectionProps {
   config: UserConfiguration | null;
@@ -18,6 +19,7 @@ interface MacrosSectionProps {
   onCarbsChange: (value: string) => void;
   onFatChange: (value: string) => void;
   updateConfigDebounced: (updates: Partial<UserConfiguration>) => void;
+  macroFeasibility?: MacroFeasibility | null;
 }
 
 export function MacrosSection({
@@ -34,8 +36,18 @@ export function MacrosSection({
   onCarbsChange,
   onFatChange,
   updateConfigDebounced,
+  macroFeasibility,
 }: MacrosSectionProps) {
   const weightNum = parseFloat(weight) || 70;
+
+  // Calculate dynamic max values based on feasibility
+  const proteinMax = macroFeasibility?.maxProteinPerKg 
+    ? Math.min(MACRO_RANGES[goal].protein.max, macroFeasibility.maxProteinPerKg)
+    : MACRO_RANGES[goal].protein.max;
+  
+  const fatPctMax = macroFeasibility?.maxFatPct 
+    ? Math.min(MACRO_RANGES[goal].fat_pct.max * 100, macroFeasibility.maxFatPct)
+    : MACRO_RANGES[goal].fat_pct.max * 100;
 
   return (
     <Card>
@@ -89,13 +101,13 @@ export function MacrosSection({
             {/* Protein Slider */}
             <MacroSlider
               label="Proteína"
-              value={parseFloat(proteinPerKg) || MACRO_RANGES[goal].protein.default}
+              value={Math.min(parseFloat(proteinPerKg) || MACRO_RANGES[goal].protein.default, proteinMax)}
               onChange={(value) => {
                 onProteinChange(value.toFixed(1));
                 updateConfigDebounced({ protein_per_kg: value });
               }}
               min={MACRO_RANGES[goal].protein.min}
-              max={MACRO_RANGES[goal].protein.max}
+              max={proteinMax}
               step={0.1}
               unit="g/kg"
               colorClass="protein"
@@ -110,7 +122,7 @@ export function MacrosSection({
               const currentFatGrams = weightNum * parseFloat(fatPerKg);
               const currentFatCals = currentFatGrams * 9;
               const currentFatPct = dailyCalories > 0 ? (currentFatCals / dailyCalories) : MACRO_RANGES[goal].fat_pct.default;
-              const clampedFatPct = Math.max(MACRO_RANGES[goal].fat_pct.min, Math.min(MACRO_RANGES[goal].fat_pct.max, currentFatPct)) * 100;
+              const clampedFatPct = Math.max(MACRO_RANGES[goal].fat_pct.min, Math.min(fatPctMax / 100, currentFatPct)) * 100;
               
               return (
                 <MacroSlider
@@ -126,7 +138,7 @@ export function MacrosSection({
                     updateConfigDebounced({ fat_per_kg: finalFatPerKg });
                   }}
                   min={MACRO_RANGES[goal].fat_pct.min * 100}
-                  max={MACRO_RANGES[goal].fat_pct.max * 100}
+                  max={fatPctMax}
                   step={1}
                   unit="%"
                   colorClass="fat"
@@ -169,15 +181,20 @@ export function MacrosSection({
                 </div>
               </div>
 
-              {/* Warning if carbs are below minimum for CUT */}
-              {goal === 'CUT' && (calculatedTdeeCarbs / weightNum) < MACRO_RANGES.CUT.carbs_min_per_kg && (
-                <div className="p-3 rounded-lg bg-warning/10 border border-warning/30 flex items-start gap-2">
-                  <AlertTriangle className="w-5 h-5 text-warning flex-shrink-0 mt-0.5" />
+              {/* Warning if carbs are below minimum */}
+              {macroFeasibility && !macroFeasibility.valid && (
+                <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/30 flex items-start gap-2">
+                  <AlertTriangle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
                   <div className="text-sm">
-                    <p className="font-medium text-warning">Carbs abaixo do mínimo recomendado</p>
+                    <p className="font-medium text-destructive">Configuração inválida</p>
                     <p className="text-muted-foreground">
-                      Mínimo de {MACRO_RANGES.CUT.carbs_min_per_kg} g/kg ({(MACRO_RANGES.CUT.carbs_min_per_kg * weightNum).toFixed(0)}g) 
-                      é recomendado para manter energia nos treinos. Considere reduzir proteína ou gordura.
+                      {macroFeasibility.message}. Os sliders foram limitados para garantir o mínimo de carbs.
+                      {macroFeasibility.maxProteinPerKg && (
+                        <span className="block mt-1">
+                          Proteína máx: {macroFeasibility.maxProteinPerKg.toFixed(1)}g/kg | 
+                          Gordura máx: {macroFeasibility.maxFatPct?.toFixed(0)}%
+                        </span>
+                      )}
                     </p>
                   </div>
                 </div>

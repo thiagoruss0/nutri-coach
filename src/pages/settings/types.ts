@@ -45,10 +45,19 @@ export interface SettingsFormActions {
   handleRestartOnboarding: () => Promise<void>;
 }
 
+export interface MacroFeasibility {
+  valid: boolean;
+  carbsPerKg: number;
+  message?: string;
+  maxProteinPerKg?: number;
+  maxFatPct?: number;
+}
+
 export interface SettingsComputedValues {
   suggestedPhase: Phase | null;
   calculatedTdeeCarbs: number;
   dailyCalories: number;
+  macroFeasibility: MacroFeasibility | null;
 }
 
 export interface SettingsHookReturn {

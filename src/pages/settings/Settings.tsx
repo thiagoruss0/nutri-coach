@@ -38,7 +38,7 @@ export default function Settings() {
 
   const { state, actions, weightConfirmDialog } = useSettingsForm({ config, updateConfig, applyPhasePreset });
 
-  const { suggestedPhase, calculatedTdeeCarbs, dailyCalories } = useSettingsCalculations({
+  const { suggestedPhase, calculatedTdeeCarbs, dailyCalories, macroFeasibility } = useSettingsCalculations({
     config,
     weight: state.weight,
     proteinPerKg: state.proteinPerKg,
@@ -140,6 +140,7 @@ export default function Settings() {
           onCarbsChange={actions.setCarbsPerKg}
           onFatChange={actions.setFatPerKg}
           updateConfigDebounced={updateConfigDebounced}
+          macroFeasibility={macroFeasibility}
         />
 
         <TdeeMethodSection 
