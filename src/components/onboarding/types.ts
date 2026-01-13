@@ -1,5 +1,8 @@
 import { Phase } from '@/hooks/useUserConfiguration';
 
+// Type-safe validation field names
+export type ValidationField = 'age' | 'height' | 'weight' | 'targetWeight' | 'targetBodyFat' | 'goalDeadline';
+
 export interface ValidationErrors {
   age?: string;
   height?: string;

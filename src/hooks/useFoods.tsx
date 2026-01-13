@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
+import { getErrorMessage, isNetworkError } from '@/lib/errorUtils';
 
 export interface Food {
   id: string;
@@ -100,9 +101,9 @@ export function useFoods() {
       const results = (data || []) as Food[];
       setFoods(results);
       return results;
-    } catch (err: any) {
+    } catch (err: unknown) {
       // Retry once on network errors
-      if (retryCount === 0 && err.message?.includes('Failed to fetch')) {
+      if (retryCount === 0 && isNetworkError(err)) {
         console.log('Network error, retrying search...');
         await new Promise(r => setTimeout(r, 500));
         return searchFoods(query, 1);
@@ -111,7 +112,7 @@ export function useFoods() {
       // Only update error state if this is still the latest request
       if (currentRequestId === requestIdRef.current) {
         console.error('Food search failed:', err);
-        setError(err.message);
+        setError(getErrorMessage(err));
       }
       return [];
     } finally {
@@ -132,8 +133,8 @@ export function useFoods() {
 
       if (error) throw error;
       return data as Food | null;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
       return null;
     }
   }, []);
@@ -154,8 +155,8 @@ export function useFoods() {
 
       if (error) throw error;
       return data as Food;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
       return null;
     }
   }, [user]);
@@ -171,8 +172,8 @@ export function useFoods() {
 
       if (error) throw error;
       return (data || []) as Food[];
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
       return [];
     }
   }, [user]);
@@ -189,8 +190,8 @@ export function useFoods() {
 
       const categories = [...new Set((data || []).map(d => d.category).filter(Boolean))];
       return categories as string[];
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
       return [];
     }
   }, [user]);

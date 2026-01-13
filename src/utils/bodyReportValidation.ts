@@ -42,6 +42,18 @@ const VALIDATION_RANGES: Record<string, ValidationRange> = {
   inbody_score: { min: 0, max: 100, unit: '', label: 'Pontuação' },
 };
 
+// Type-safe field names for ExtractedData numeric fields
+type NumericExtractedField = Exclude<keyof ExtractedData, 'report_source' | 'date'>;
+
+function setExtractedField(
+  data: ExtractedData,
+  field: NumericExtractedField,
+  value: number | null
+): void {
+  // Type-safe assignment using Record approach
+  (data as Record<NumericExtractedField, number | null>)[field] = value;
+}
+
 export function validateExtractedData(data: ExtractedData): ValidationResult {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -49,7 +61,8 @@ export function validateExtractedData(data: ExtractedData): ValidationResult {
 
   // Validate each numeric field
   for (const [field, range] of Object.entries(VALIDATION_RANGES)) {
-    const value = data[field as keyof ExtractedData] as number | null;
+    const typedField = field as NumericExtractedField;
+    const value = data[typedField] as number | null;
     
     if (value === null || value === undefined) continue;
 
@@ -73,25 +86,25 @@ export function validateExtractedData(data: ExtractedData): ValidationResult {
       if (correctedValue < range.min * 0.5) {
         // Value is way too low - likely invalid
         errors.push(`${range.label}: ${correctedValue}${range.unit} está muito abaixo do esperado (mín: ${range.min}${range.unit})`);
-        (correctedData as any)[field] = null; // Remove invalid value
+        setExtractedField(correctedData, typedField, null);
       } else {
         // Value is suspicious but possible
         warnings.push(`${range.label}: ${correctedValue}${range.unit} está abaixo do usual (mín esperado: ${range.min}${range.unit})`);
-        (correctedData as any)[field] = correctedValue;
+        setExtractedField(correctedData, typedField, correctedValue);
       }
     } else if (correctedValue > range.max) {
       if (correctedValue > range.max * 1.5) {
         // Value is way too high - likely invalid
         errors.push(`${range.label}: ${correctedValue}${range.unit} está muito acima do esperado (máx: ${range.max}${range.unit})`);
-        (correctedData as any)[field] = null; // Remove invalid value
+        setExtractedField(correctedData, typedField, null);
       } else {
         // Value is suspicious but possible
         warnings.push(`${range.label}: ${correctedValue}${range.unit} está acima do usual (máx esperado: ${range.max}${range.unit})`);
-        (correctedData as any)[field] = correctedValue;
+        setExtractedField(correctedData, typedField, correctedValue);
       }
     } else {
       // Value is within range, apply any corrections
-      (correctedData as any)[field] = correctedValue;
+      setExtractedField(correctedData, typedField, correctedValue);
     }
   }
 
