@@ -36,7 +36,7 @@ export default function Dashboard() {
         </div>
 
         {/* Quick Weight Card */}
-        <QuickWeightCard />
+        <QuickWeightCard selectedDate={dateString} />
 
         {/* Weekly Check-in Card */}
         <WeeklyCheckinCard />
