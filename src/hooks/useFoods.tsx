@@ -4,6 +4,10 @@ import { useAuth } from './useAuth';
 import { getErrorMessage, isNetworkError } from '@/lib/errorUtils';
 import { toast } from 'sonner';
 
+// Retry configuration for network resilience
+const MAX_RETRIES = 3;
+const RETRY_DELAYS = [500, 1000, 2000]; // Exponential backoff delays in ms
+
 export interface Food {
   id: string;
   name: string;
@@ -103,16 +107,17 @@ export function useFoods() {
       setFoods(results);
       return results;
     } catch (err: unknown) {
-      // Retry once on network errors
-      if (retryCount === 0 && isNetworkError(err)) {
-        console.log('Network error, retrying search...');
-        await new Promise(r => setTimeout(r, 500));
-        return searchFoods(query, 1);
+      // Retry with exponential backoff on network errors
+      if (retryCount < MAX_RETRIES && isNetworkError(err)) {
+        const delay = RETRY_DELAYS[retryCount] || RETRY_DELAYS[RETRY_DELAYS.length - 1];
+        console.log(`Network error, retrying search in ${delay}ms (attempt ${retryCount + 1}/${MAX_RETRIES})...`);
+        await new Promise(r => setTimeout(r, delay));
+        return searchFoods(query, retryCount + 1);
       }
       
       // Only update error state if this is still the latest request
       if (currentRequestId === requestIdRef.current) {
-        console.error('Food search failed:', err);
+        console.error('Food search failed after retries:', err);
         const message = getErrorMessage(err);
         setError(message);
         

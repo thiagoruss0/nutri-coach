@@ -26,7 +26,15 @@ export function isAbortError(error: unknown): boolean {
  * Checks if an error is a network error
  */
 export function isNetworkError(error: unknown): boolean {
-  return error instanceof Error && error.message?.includes('Failed to fetch');
+  if (!(error instanceof Error)) return false;
+  const message = error.message?.toLowerCase() || '';
+  return (
+    message.includes('failed to fetch') ||
+    message.includes('network') ||
+    message.includes('net::err') ||
+    message.includes('timeout') ||
+    message.includes('econnrefused')
+  );
 }
 
 /**
