@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { useUserConfiguration, Phase } from './useUserConfiguration';
-import { useConsumedMeals } from './useConsumedMeals';
 
 export type AlertLevel = 'ok' | 'warning' | 'danger' | 'success';
 export type AlertType = 'carbs_low' | 'protein_low' | 'calories_low' | 'calories_high' | 'training_day_carbs' | 'goal_progress';
@@ -21,6 +20,18 @@ export interface MacroStatus {
   ratio: number;
 }
 
+export interface TotalConsumed {
+  protein: number;
+  carbs: number;
+  fat: number;
+  calories: number;
+}
+
+export interface UseAlertsParams {
+  date: string;
+  totalConsumed: TotalConsumed;
+}
+
 const PHASE_MESSAGES: Record<Phase, { carbsLow: string; proteinLow: string }> = {
   CUT: {
     carbsLow: 'Em dia de treino, carbo baixo pode comprometer performance e preservação muscular.',
@@ -36,9 +47,8 @@ const PHASE_MESSAGES: Record<Phase, { carbsLow: string; proteinLow: string }> = 
   },
 };
 
-export function useAlerts(date: string) {
+export function useAlerts({ date, totalConsumed }: UseAlertsParams) {
   const { config, dailyTargets, thresholds, isTrainingDay } = useUserConfiguration();
-  const { totalConsumed } = useConsumedMeals(date);
 
   const alerts = useMemo<Alert[]>(() => {
     if (!config || !dailyTargets || !thresholds) return [];
