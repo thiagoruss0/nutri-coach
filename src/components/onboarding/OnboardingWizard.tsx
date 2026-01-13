@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
-import { useUserConfiguration, PHASE_PRESETS } from '@/hooks/useUserConfiguration';
+import { useUserConfiguration, MACRO_RANGES } from '@/hooks/useUserConfiguration';
 import { ACTIVITY_LEVELS } from '@/components/TDEECalculator';
 import type { ValidationField } from './types';
 import { Target, Flame, Scale, Activity, Zap, Sparkles, User, AlertCircle, TrendingDown, TrendingUp, Calendar, Percent, Clock } from 'lucide-react';
@@ -68,7 +68,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
     
     state.setSaving(true);
     try {
-      const preset = PHASE_PRESETS[state.goal];
+      const range = MACRO_RANGES[state.goal];
       const actualDeficit = state.goal === 'GANHO' ? -state.deficitPercentage / 100 : state.deficitPercentage / 100;
       
       await updateConfig({
@@ -77,9 +77,9 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
         age: parseInt(state.age) || 30,
         height: parseFloat(state.height) || 175,
         goal: state.goal,
-        protein_per_kg: preset.protein_per_kg,
-        carbs_per_kg: preset.carbs_per_kg,
-        fat_per_kg: preset.fat_per_kg,
+        protein_per_kg: range.protein.default,
+        carbs_per_kg: range.carbs_per_kg.default,
+        fat_per_kg: range.fat_per_kg.default,
         activity_level: state.activityLevel,
         tdee: calculations.estimatedTDEE,
         deficit_percentage: actualDeficit,

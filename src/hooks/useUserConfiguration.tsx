@@ -65,12 +65,12 @@ export interface UserConfiguration {
   weight_synced_at: string | null;
 }
 
-export interface PhasePreset {
-  protein_per_kg: number;
-  carbs_per_kg: number;
-  fat_per_kg: number;
-  description: string;
-}
+// Phase descriptions for UI display
+export const PHASE_DESCRIPTIONS: Record<Phase, string> = {
+  CUT: 'Déficit calórico para perda de gordura',
+  MANTER: 'Manutenção e recomposição corporal',
+  GANHO: 'Superávit calórico para ganho de massa'
+};
 
 // Ranges científicos para cada fase (valores revisados e confirmados)
 export interface MacroRange {
@@ -113,33 +113,14 @@ export const MACRO_RANGES: Record<Phase, MacroRange> = {
   },
 };
 
-export const PHASE_PRESETS: Record<Phase, PhasePreset> = {
-  CUT: {
-    protein_per_kg: MACRO_RANGES.CUT.protein.default,
-    carbs_per_kg: 2.5, // será recalculado pelo TDEE
-    fat_per_kg: 0.8, // será recalculado pela % de gordura
-    description: 'Déficit calórico para perda de gordura'
-  },
-  MANTER: {
-    protein_per_kg: MACRO_RANGES.MANTER.protein.default,
-    carbs_per_kg: 3.5,
-    fat_per_kg: 0.9,
-    description: 'Manutenção e recomposição corporal'
-  },
-  GANHO: {
-    protein_per_kg: MACRO_RANGES.GANHO.protein.default,
-    carbs_per_kg: 4.5,
-    fat_per_kg: 0.95,
-    description: 'Superávit calórico para ganho de massa'
-  }
-};
+// PHASE_PRESETS removed - now using MACRO_RANGES as single source of truth
 
 const defaultConfig: Omit<UserConfiguration, 'id' | 'user_id'> = {
   current_weight: 70,
   goal: 'CUT',
-  protein_per_kg: PHASE_PRESETS.CUT.protein_per_kg,
-  carbs_per_kg: PHASE_PRESETS.CUT.carbs_per_kg,
-  fat_per_kg: PHASE_PRESETS.CUT.fat_per_kg,
+  protein_per_kg: MACRO_RANGES.CUT.protein.default,
+  carbs_per_kg: MACRO_RANGES.CUT.carbs_per_kg.default,
+  fat_per_kg: MACRO_RANGES.CUT.fat_per_kg.default,
   post_workout_protein_pct: 0.30,
   post_workout_carbs_pct: 0.35,
   post_workout_fat_pct: 0.20,
@@ -362,17 +343,16 @@ export function useUserConfiguration() {
     }, 500);
   }, [user, config]);
 
-  // Apply phase preset - now activates TDEE automatically and applies scientific defaults
+  // Apply phase preset - uses MACRO_RANGES as single source of truth
   const applyPhasePreset = async (phase: Phase) => {
     const range = MACRO_RANGES[phase];
-    const preset = PHASE_PRESETS[phase];
     
-    // If TDEE is configured, activate TDEE-based calculation automatically
+    // All values now come from MACRO_RANGES for consistency
     const updates: Partial<UserConfiguration> = {
       goal: phase,
       protein_per_kg: range.protein.default,
-      carbs_per_kg: preset.carbs_per_kg,
-      fat_per_kg: preset.fat_per_kg,
+      carbs_per_kg: range.carbs_per_kg.default,
+      fat_per_kg: range.fat_per_kg.default,
       deficit_percentage: range.deficit.default,
     };
     
