@@ -87,6 +87,16 @@ class SyncQueue {
     return this.queue.length;
   }
 
+  // Check if there are pending operations
+  hasPending(): boolean {
+    return this.queue.length > 0;
+  }
+
+  // Synchronously flush queue to storage (for beforeunload)
+  flushSync(): void {
+    this.saveToStorage();
+  }
+
   enqueue(operation: Omit<QueuedOperation, 'id' | 'timestamp' | 'retryCount'>): string {
     const id = `op_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
     
