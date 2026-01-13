@@ -217,7 +217,6 @@ export function PhotoUploadDialog({ open, onOpenChange }: PhotoUploadDialogProps
               ref={fileInputRef}
               type="file"
               accept="image/*"
-              capture="environment"
               onChange={handleInputChange}
               className="hidden"
             />
