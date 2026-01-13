@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { Phase, UserConfiguration } from '@/hooks/useUserConfiguration';
-import { SettingsComputedValues } from '../types';
+import { Phase, UserConfiguration, MACRO_RANGES } from '@/hooks/useUserConfiguration';
+import { SettingsComputedValues, MacroFeasibility } from '../types';
 
 interface UseSettingsCalculationsProps {
   config: UserConfiguration | null;
@@ -10,6 +10,52 @@ interface UseSettingsCalculationsProps {
   fatPerKg: string;
   targetWeight: string;
   goal: Phase;
+}
+
+function validateMacroFeasibility(
+  targetCalories: number,
+  proteinPerKg: number,
+  fatPerKg: number,
+  weight: number,
+  goal: Phase
+): MacroFeasibility {
+  const proteinCals = weight * proteinPerKg * 4;
+  const fatCals = weight * fatPerKg * 9;
+  const remainingCals = targetCalories - proteinCals - fatCals;
+  const carbsGrams = remainingCals / 4;
+  const carbsPerKgCalc = carbsGrams / weight;
+  
+  const minCarbs = MACRO_RANGES[goal].carbs_min_per_kg;
+  
+  // Calculate the minimum calories needed for carbs
+  const minCarbsCals = weight * minCarbs * 4;
+  const availableForProteinFat = targetCalories - minCarbsCals;
+  
+  // Max protein given current fat
+  const maxProteinCals = availableForProteinFat - fatCals;
+  const maxProteinPerKg = Math.min(
+    MACRO_RANGES[goal].protein.max,
+    Math.max(MACRO_RANGES[goal].protein.min, maxProteinCals / 4 / weight)
+  );
+  
+  // Max fat % given current protein
+  const maxFatCals = availableForProteinFat - proteinCals;
+  const maxFatPct = Math.min(
+    MACRO_RANGES[goal].fat_pct.max * 100,
+    Math.max(MACRO_RANGES[goal].fat_pct.min * 100, (maxFatCals / targetCalories) * 100)
+  );
+  
+  if (carbsPerKgCalc < minCarbs) {
+    return {
+      valid: false,
+      carbsPerKg: carbsPerKgCalc,
+      maxProteinPerKg,
+      maxFatPct,
+      message: `Carbs em ${carbsPerKgCalc.toFixed(1)}g/kg, abaixo do mínimo de ${minCarbs}g/kg`
+    };
+  }
+  
+  return { valid: true, carbsPerKg: carbsPerKgCalc, maxProteinPerKg, maxFatPct };
 }
 
 export function useSettingsCalculations({
@@ -66,5 +112,16 @@ export function useSettingsCalculations({
     return (w * p * 4) + (w * c * 4) + (w * f * 9);
   }, [config, weight, proteinPerKg, carbsPerKg, fatPerKg]);
 
-  return { suggestedPhase, calculatedTdeeCarbs, dailyCalories };
+  const macroFeasibility = useMemo((): MacroFeasibility | null => {
+    if (!config?.use_tdee_based_targets || !config?.tdee) return null;
+    
+    const targetCalories = config.tdee * (1 - (config.deficit_percentage || 0));
+    const w = parseFloat(weight) || config.current_weight;
+    const p = parseFloat(proteinPerKg) || config.protein_per_kg;
+    const f = parseFloat(fatPerKg) || config.fat_per_kg;
+    
+    return validateMacroFeasibility(targetCalories, p, f, w, goal);
+  }, [config, weight, proteinPerKg, fatPerKg, goal]);
+
+  return { suggestedPhase, calculatedTdeeCarbs, dailyCalories, macroFeasibility };
 }
