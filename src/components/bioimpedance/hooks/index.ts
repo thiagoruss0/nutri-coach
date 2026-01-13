@@ -1,0 +1,1 @@
+export { useBioimpedanceRecords } from './useBioimpedanceRecords';
