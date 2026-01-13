@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SyncIndicator } from '@/components/SyncIndicator';
 import { ExportDataDialog } from '@/components/ExportDataDialog';
-import { Settings as SettingsIcon, Info, Download, Save, Check } from 'lucide-react';
+import { Settings as SettingsIcon, Info, Download, Save, Check, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSettingsForm, useSettingsCalculations } from './hooks';
 import {
@@ -167,7 +167,7 @@ export default function Settings() {
         <div className="flex justify-end">
           <Button 
             onClick={actions.handleSave} 
-            disabled={state.saving}
+            disabled={state.saving || isSyncing}
             className={cn(
               'min-w-[140px]',
               state.saved ? 'bg-success hover:bg-success' : 'gradient-primary'
@@ -179,7 +179,10 @@ export default function Settings() {
                 Salvo!
               </>
             ) : state.saving ? (
-              'Salvando...'
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Salvando...
+              </>
             ) : (
               <>
                 <Save className="w-4 h-4 mr-2" />
