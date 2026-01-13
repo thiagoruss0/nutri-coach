@@ -69,6 +69,31 @@ export function useGoalAlerts() {
     },
   });
 
+  // Fetch first weight evolution for initial weight tracking
+  const { data: firstWeightEvolution } = useQuery({
+    queryKey: ['first-weight-evolution'],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return null;
+
+      const { data, error } = await supabase
+        .from('body_evolution')
+        .select('weight, date')
+        .eq('user_id', user.id)
+        .not('weight', 'is', null)
+        .order('date', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) {
+        console.error('Error fetching first weight evolution:', error);
+        return null;
+      }
+
+      return data;
+    },
+  });
+
   // Fetch monthly reports to check for pending report
   const { data: monthlyReports } = useQuery({
     queryKey: ['monthly-reports-check'],
@@ -123,32 +148,42 @@ export function useGoalAlerts() {
 
     // Weight goal alerts
     if (targetWeight && currentWeight) {
-      const weightDiff = Math.abs(currentWeight - targetWeight);
+      const initialWeight = firstWeightEvolution?.weight ?? currentWeight;
       
-      // Determinar se a meta foi realmente atingida baseado no objetivo
-      const isGoalAchieved = goal === 'CUT' 
-        ? currentWeight <= targetWeight  // Para CUT: peso deve ser menor ou igual à meta
-        : goal === 'GANHO'
-        ? currentWeight >= targetWeight  // Para GANHO: peso deve ser maior ou igual à meta
-        : weightDiff <= 0.3;             // Para MANTER: margem pequena de 300g
+      // Variáveis semânticas baseadas no objetivo
+      let totalToChange: number;
+      let alreadyChanged: number;
+      let stillToChange: number;
+      let isGoalAchieved: boolean;
       
-      // Calcular progresso baseado no objetivo
-      const initialDiff = goal === 'CUT' 
-        ? currentWeight - targetWeight 
-        : goal === 'GANHO'
-        ? targetWeight - currentWeight
-        : weightDiff;
+      if (goal === 'CUT') {
+        // CUT: precisa PERDER peso (inicial > meta)
+        totalToChange = initialWeight - targetWeight;
+        alreadyChanged = initialWeight - currentWeight;
+        stillToChange = currentWeight - targetWeight;
+        isGoalAchieved = currentWeight <= targetWeight;
+      } else if (goal === 'GANHO') {
+        // GANHO: precisa GANHAR peso (inicial < meta)
+        totalToChange = targetWeight - initialWeight;
+        alreadyChanged = currentWeight - initialWeight;
+        stillToChange = targetWeight - currentWeight;
+        isGoalAchieved = currentWeight >= targetWeight;
+      } else {
+        // MANTER: margem de 300g
+        totalToChange = Math.abs(initialWeight - targetWeight);
+        alreadyChanged = totalToChange - Math.abs(currentWeight - targetWeight);
+        stillToChange = Math.abs(currentWeight - targetWeight);
+        isGoalAchieved = stillToChange <= 0.3;
+      }
       
-      const progress = isGoalAchieved 
-        ? 100 
-        : initialDiff > 0 
-          ? Math.min(99, Math.max(0, ((initialDiff - weightDiff) / initialDiff) * 100))
-          : initialDiff === 0 
-            ? 100  // Meta já atingida - proteção contra divisão por zero
-            : 0;   // initialDiff < 0 (edge case seguro)
+      // Proteção contra divisão por zero elegante
+      const progress = isGoalAchieved
+        ? 100
+        : totalToChange > 0
+          ? Math.min(99, Math.max(0, (alreadyChanged / totalToChange) * 100))
+          : 0;
 
       if (isGoalAchieved) {
-        // Meta realmente alcançada
         alertList.push({
           id: 'weight_reached',
           type: 'weight_reached',
@@ -158,38 +193,35 @@ export function useGoalAlerts() {
           remaining: 0,
           icon: '🏆',
         });
-      } else if (weightDiff <= 1) {
-        // Quase lá - a menos de 1kg da meta
+      } else if (stillToChange <= 1) {
         alertList.push({
           id: 'weight_close',
           type: 'weight_close',
           title: '🎯 Quase lá!',
-          message: `Faltam apenas ${weightDiff.toFixed(1)} kg para atingir sua meta de ${targetWeight} kg!`,
+          message: `Faltam apenas ${stillToChange.toFixed(1)} kg para atingir sua meta de ${targetWeight} kg!`,
           progress,
-          remaining: weightDiff,
+          remaining: stillToChange,
           icon: '🎯',
         });
-      } else if (weightDiff <= 2 || progress >= 90) {
-        // Próximo da meta
+      } else if (stillToChange <= 2 || progress >= 90) {
         alertList.push({
           id: 'weight_close',
           type: 'weight_close',
           title: '🎯 Progresso excelente!',
-          message: `Faltam ${weightDiff.toFixed(1)} kg para atingir sua meta de ${targetWeight} kg!`,
+          message: `Faltam ${stillToChange.toFixed(1)} kg para atingir sua meta de ${targetWeight} kg!`,
           progress,
-          remaining: weightDiff,
+          remaining: stillToChange,
           icon: '🎯',
         });
-      } else if (progress >= 50) {
-        // Progresso significativo
+      } else if (progress >= 50 && alreadyChanged > 0) {
         const progressText = goal === 'CUT' ? 'perdeu' : goal === 'GANHO' ? 'ganhou' : 'ajustou';
         alertList.push({
           id: 'weight_progress',
           type: 'weight_close',
           title: '💪 Bom progresso!',
-          message: `Você já ${progressText} ${Math.abs(initialDiff - weightDiff).toFixed(1)} kg. Faltam ${weightDiff.toFixed(1)} kg!`,
+          message: `Você já ${progressText} ${alreadyChanged.toFixed(1)} kg. Faltam ${stillToChange.toFixed(1)} kg!`,
           progress,
-          remaining: weightDiff,
+          remaining: stillToChange,
           icon: '💪',
         });
       }
@@ -282,7 +314,7 @@ export function useGoalAlerts() {
     }
 
     return alertList;
-  }, [config, latestEvolution, firstEvolution, monthlyReports]);
+  }, [config, latestEvolution, firstEvolution, firstWeightEvolution, monthlyReports]);
 
   return {
     alerts,
