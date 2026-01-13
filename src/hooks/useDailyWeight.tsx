@@ -14,6 +14,7 @@ interface UseDailyWeightReturn {
   todayRecord: WeightRecord | null;
   lastRecord: WeightRecord | null;
   weekAgoRecord: WeightRecord | null;
+  last7DaysData: WeightRecord[];
   weeklyChange: number | null;
   distanceToGoal: number | null;
   hasLoggedToday: boolean;
@@ -83,6 +84,24 @@ export function useDailyWeight(): UseDailyWeightReturn {
     enabled: !!user?.id,
   });
 
+  // Query: Últimos 7 dias de dados para sparkline
+  const { data: last7DaysData = [] } = useQuery({
+    queryKey: ['weight-last-7-days', user?.id],
+    queryFn: async () => {
+      const sevenDaysAgo = format(subDays(new Date(), 7), 'yyyy-MM-dd');
+      const { data, error } = await supabase
+        .from('body_evolution')
+        .select('weight, date')
+        .eq('user_id', user!.id)
+        .gte('date', sevenDaysAgo)
+        .order('date', { ascending: true });
+      
+      if (error) throw error;
+      return (data as WeightRecord[]) || [];
+    },
+    enabled: !!user?.id,
+  });
+
   // Mutation: Salvar peso
   const saveMutation = useMutation({
     mutationFn: async (weight: number) => {
@@ -106,10 +125,11 @@ export function useDailyWeight(): UseDailyWeightReturn {
       await syncCurrentWeight(weight, today, 'evolution');
     },
     onSuccess: () => {
-      // Invalidar queries relacionadas
+  // Invalidar queries relacionadas
       queryClient.invalidateQueries({ queryKey: ['weight-today'] });
       queryClient.invalidateQueries({ queryKey: ['weight-last'] });
       queryClient.invalidateQueries({ queryKey: ['weight-week-ago'] });
+      queryClient.invalidateQueries({ queryKey: ['weight-last-7-days'] });
       queryClient.invalidateQueries({ queryKey: ['last-weight-record'] });
       queryClient.invalidateQueries({ queryKey: ['body-evolution'] });
       toast.success('Peso registrado com sucesso!');
@@ -135,6 +155,7 @@ export function useDailyWeight(): UseDailyWeightReturn {
     todayRecord,
     lastRecord,
     weekAgoRecord,
+    last7DaysData,
     weeklyChange,
     distanceToGoal,
     hasLoggedToday: !!todayRecord,
