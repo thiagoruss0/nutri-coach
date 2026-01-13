@@ -95,11 +95,24 @@ export function useMealItems(consumedMealId: string | null) {
     }
   }, [consumedMealId, user]);
 
+  /**
+   * Add a food item to the meal.
+   * @param food The food to add
+   * @param grams Amount in grams
+   * @param mealIdOverride Optional meal ID to use instead of the hook's consumedMealId.
+   *                       Useful when the meal was just created and the hook hasn't re-rendered yet.
+   */
   const addItem = useCallback(async (
     food: Food,
-    grams: number = 100
+    grams: number = 100,
+    mealIdOverride?: string
   ): Promise<MealFoodItem | null> => {
-    if (!consumedMealId) return null;
+    const targetMealId = mealIdOverride ?? consumedMealId;
+    
+    if (!targetMealId) {
+      console.error('[useMealItems] addItem called without a valid meal ID');
+      return null;
+    }
 
     // Calculate multiplier based on grams vs serving size
     const multiplier = grams / food.serving_size;
@@ -115,7 +128,7 @@ export function useMealItems(consumedMealId: string | null) {
       const { data, error } = await supabase
         .from('meal_food_items')
         .insert({
-          consumed_meal_id: consumedMealId,
+          consumed_meal_id: targetMealId,
           food_id: food.id,
           food_name: food.name,
           quantity: multiplier, // Store multiplier for compatibility
@@ -125,7 +138,10 @@ export function useMealItems(consumedMealId: string | null) {
         .select()
         .single();
 
-      if (error) throw error;
+      if (error) {
+        console.error('[useMealItems] addItem error:', error, { targetMealId, foodId: food.id });
+        throw error;
+      }
 
       const newItem = data as MealFoodItem;
       setItems(prev => [...prev, newItem]);

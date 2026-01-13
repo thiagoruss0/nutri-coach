@@ -127,6 +127,63 @@ export function useConsumedMeals(date: string) {
     }
   }, [user, date]);
 
+  /**
+   * Ensures a meal record exists for the given type, creating it if necessary.
+   * Returns the meal with a real database ID (not temp ID).
+   * Use this before adding food items to guarantee a valid foreign key.
+   */
+  const ensureMeal = useCallback(async (mealType: MealType): Promise<ConsumedMeal | null> => {
+    if (!user) return null;
+
+    // Check if meal already exists with a real ID
+    const existing = meals.find(m => m.meal_type === mealType);
+    if (existing && !existing.id.startsWith('temp_')) {
+      return existing;
+    }
+
+    // Create or get the meal from the database
+    try {
+      const { data, error } = await supabase
+        .from('consumed_meals')
+        .upsert({
+          user_id: user.id,
+          date,
+          meal_type: mealType,
+          protein_grams: existing?.protein_grams ?? 0,
+          carbs_grams: existing?.carbs_grams ?? 0,
+          fat_grams: existing?.fat_grams ?? 0,
+        }, {
+          onConflict: 'user_id,date,meal_type',
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      const mealWithRealId = data as ConsumedMeal;
+
+      // Update local state with the real ID
+      setMeals(prev => {
+        const idx = prev.findIndex(m => m.meal_type === mealType);
+        let updated: ConsumedMeal[];
+        if (idx >= 0) {
+          updated = [...prev];
+          updated[idx] = mealWithRealId;
+        } else {
+          updated = [...prev, mealWithRealId];
+        }
+        saveToCache(user.id, date, updated);
+        return updated;
+      });
+
+      return mealWithRealId;
+    } catch (err) {
+      console.error('[useConsumedMeals] ensureMeal error:', err);
+      toast.error('Não foi possível criar a refeição. Verifique sua conexão.');
+      return null;
+    }
+  }, [user, date, meals]);
+
   const upsertMeal = async (mealType: MealType, macros: { protein: number; carbs: number; fat: number; notes?: string }) => {
     if (!user) return;
 
@@ -205,5 +262,5 @@ export function useConsumedMeals(date: string) {
       sum + (Number(m.protein_grams) * 4) + (Number(m.carbs_grams) * 4) + (Number(m.fat_grams) * 9), 0),
   };
 
-  return { meals, loading, error, upsertMeal, deleteMeal, getMealByType, totalConsumed, refetch: fetchMeals };
+  return { meals, loading, error, upsertMeal, deleteMeal, getMealByType, totalConsumed, refetch: fetchMeals, ensureMeal };
 }
