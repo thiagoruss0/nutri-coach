@@ -195,7 +195,13 @@ class SyncQueue {
       switch (operation.type) {
         case 'upsert': {
           // Use raw fetch to avoid TypeScript strict typing
-          const url = `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/${operation.table}`;
+          // IMPORTANT: on_conflict must be in the URL for Supabase REST API to do upsert
+          let url = `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/${operation.table}`;
+          
+          if (operation.onConflict) {
+            url += `?on_conflict=${operation.onConflict}`;
+          }
+          
           const response = await fetch(url, {
             method: 'POST',
             headers: {
