@@ -69,7 +69,9 @@ export interface PhasePreset {
 // Ranges científicos para cada fase (valores revisados e confirmados)
 export interface MacroRange {
   protein: { min: number; max: number; default: number }; // g/kg
-  fat_pct: { min: number; max: number; default: number }; // % das calorias totais
+  carbs_per_kg: { min: number; max: number; default: number }; // g/kg (modo manual)
+  fat_per_kg: { min: number; max: number; default: number }; // g/kg (modo manual)
+  fat_pct: { min: number; max: number; default: number }; // % das calorias totais (modo TDEE)
   fat_min_per_kg: number; // mínimo absoluto em g/kg para saúde hormonal
   carbs_min_per_kg: number; // mínimo de carbs para energia (especialmente CUT)
   deficit: { min: number; max: number; default: number }; // % (positivo = déficit, negativo = superávit)
@@ -78,6 +80,8 @@ export interface MacroRange {
 export const MACRO_RANGES: Record<Phase, MacroRange> = {
   CUT: {
     protein: { min: 2.0, max: 2.5, default: 2.2 },
+    carbs_per_kg: { min: 1.0, max: 3.0, default: 2.0 },
+    fat_per_kg: { min: 0.5, max: 1.0, default: 0.7 },
     fat_pct: { min: 0.15, max: 0.25, default: 0.20 },
     fat_min_per_kg: 0.5,
     carbs_min_per_kg: 1.0,
@@ -85,6 +89,8 @@ export const MACRO_RANGES: Record<Phase, MacroRange> = {
   },
   MANTER: {
     protein: { min: 1.6, max: 2.0, default: 1.8 },
+    carbs_per_kg: { min: 3.0, max: 5.0, default: 4.0 },
+    fat_per_kg: { min: 0.8, max: 1.2, default: 1.0 },
     fat_pct: { min: 0.25, max: 0.35, default: 0.30 },
     fat_min_per_kg: 0.5,
     carbs_min_per_kg: 0,
@@ -92,6 +98,8 @@ export const MACRO_RANGES: Record<Phase, MacroRange> = {
   },
   GANHO: {
     protein: { min: 1.8, max: 2.2, default: 2.0 },
+    carbs_per_kg: { min: 4.0, max: 6.0, default: 5.0 },
+    fat_per_kg: { min: 0.8, max: 1.3, default: 1.0 },
     fat_pct: { min: 0.20, max: 0.30, default: 0.25 },
     fat_min_per_kg: 0.5,
     carbs_min_per_kg: 0,
