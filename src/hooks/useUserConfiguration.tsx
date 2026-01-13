@@ -63,6 +63,8 @@ export interface UserConfiguration {
   // Weight sync tracking
   weight_source: 'evolution' | 'bioimpedance' | 'manual' | null;
   weight_synced_at: string | null;
+  // Phase tracking for adaptive metabolism alerts
+  phase_started_at: string | null;
 }
 
 // Phase descriptions for UI display
@@ -165,6 +167,8 @@ const defaultConfig: Omit<UserConfiguration, 'id' | 'user_id'> = {
   // Weight sync tracking
   weight_source: null,
   weight_synced_at: null,
+  // Phase tracking
+  phase_started_at: null,
 };
 
 // Query key for user configuration - exported for invalidation from other hooks
@@ -354,6 +358,8 @@ export function useUserConfiguration() {
       carbs_per_kg: range.carbs_per_kg.default,
       fat_per_kg: range.fat_per_kg.default,
       deficit_percentage: range.deficit.default,
+      // Track when phase started for adaptive metabolism alerts
+      phase_started_at: new Date().toISOString(),
     };
     
     // Enable TDEE-based targets if TDEE is available

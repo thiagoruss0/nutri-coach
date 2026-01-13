@@ -453,6 +453,7 @@ export type Database = {
           lunch_fat_pct: number
           lunch_protein_pct: number
           onboarding_completed: boolean | null
+          phase_started_at: string | null
           post_workout_carbs_pct: number
           post_workout_fat_pct: number
           post_workout_protein_pct: number
@@ -503,6 +504,7 @@ export type Database = {
           lunch_fat_pct?: number
           lunch_protein_pct?: number
           onboarding_completed?: boolean | null
+          phase_started_at?: string | null
           post_workout_carbs_pct?: number
           post_workout_fat_pct?: number
           post_workout_protein_pct?: number
@@ -553,6 +555,7 @@ export type Database = {
           lunch_fat_pct?: number
           lunch_protein_pct?: number
           onboarding_completed?: boolean | null
+          phase_started_at?: string | null
           post_workout_carbs_pct?: number
           post_workout_fat_pct?: number
           post_workout_protein_pct?: number
