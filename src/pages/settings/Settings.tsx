@@ -5,6 +5,16 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SyncIndicator } from '@/components/SyncIndicator';
 import { ExportDataDialog } from '@/components/ExportDataDialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Settings as SettingsIcon, Info, Download, Save, Check, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSettingsForm, useSettingsCalculations } from './hooks';
@@ -26,7 +36,7 @@ export default function Settings() {
     isSyncing, pendingCount, lastSaveStatus 
   } = useUserConfiguration();
 
-  const { state, actions } = useSettingsForm({ config, updateConfig, applyPhasePreset });
+  const { state, actions, weightConfirmDialog } = useSettingsForm({ config, updateConfig, applyPhasePreset });
 
   const { suggestedPhase, calculatedTdeeCarbs, dailyCalories } = useSettingsCalculations({
     config,
@@ -191,6 +201,34 @@ export default function Settings() {
             )}
           </Button>
         </div>
+
+        {/* Weight Overwrite Confirmation Dialog */}
+        <AlertDialog 
+          open={weightConfirmDialog.show} 
+          onOpenChange={(open) => !open && weightConfirmDialog.onCancel()}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Sobrescrever peso de hoje?</AlertDialogTitle>
+              <AlertDialogDescription className="space-y-2">
+                <span className="block">
+                  Você já registrou <strong className="text-foreground">{weightConfirmDialog.existingWeight} kg</strong> hoje no Dashboard.
+                </span>
+                <span className="block">
+                  Deseja substituir por <strong className="text-foreground">{weightConfirmDialog.newWeight} kg</strong>?
+                </span>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={weightConfirmDialog.onCancel}>
+                Manter peso atual
+              </AlertDialogCancel>
+              <AlertDialogAction onClick={weightConfirmDialog.onConfirm}>
+                Substituir
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </main>
     </div>
   );
