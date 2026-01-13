@@ -1,4 +1,4 @@
-import { Loader2, Plus } from 'lucide-react';
+import { Loader2, Plus, RefreshCw } from 'lucide-react';
 import { Food } from '@/hooks/useFoods';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ interface FoodListProps {
   error: string | null;
   onSelectFood: (food: Food) => void;
   onCreateCustom: () => void;
+  onRetry?: () => void;
 }
 
 export function FoodList({ 
@@ -19,7 +20,8 @@ export function FoodList({
   loading, 
   error, 
   onSelectFood, 
-  onCreateCustom 
+  onCreateCustom,
+  onRetry,
 }: FoodListProps) {
   const hasQuery = query.length >= 2;
   const hasResults = foods.length > 0;
@@ -37,8 +39,21 @@ export function FoodList({
             Digite pelo menos 2 caracteres para buscar
           </div>
         ) : error ? (
-          <div className="py-8 text-center text-destructive text-sm">
-            Erro ao buscar alimentos. Tente novamente.
+          <div className="py-8 text-center space-y-3">
+            <p className="text-destructive text-sm">
+              Erro ao buscar alimentos.
+            </p>
+            {onRetry && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onRetry}
+                className="gap-2"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Tentar novamente
+              </Button>
+            )}
           </div>
         ) : loading ? (
           <div className="py-8 text-center text-muted-foreground text-sm">

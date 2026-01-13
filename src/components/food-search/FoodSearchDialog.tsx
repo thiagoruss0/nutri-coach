@@ -118,6 +118,15 @@ export function FoodSearchDialog({
     startCustomFood(query);
   }, [startCustomFood, query]);
 
+  const handleRetry = useCallback(() => {
+    if (query.length >= 2) {
+      // Trigger a new search by clearing and resetting the query
+      const currentQuery = query;
+      setQuery('');
+      setTimeout(() => setQuery(currentQuery), 0);
+    }
+  }, [query, setQuery]);
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-md max-h-[85vh] flex flex-col">
@@ -150,6 +159,7 @@ export function FoodSearchDialog({
               error={error}
               onSelectFood={handleSelectFood}
               onCreateCustom={handleStartCustomFood}
+              onRetry={handleRetry}
             />
           </>
         ) : (
