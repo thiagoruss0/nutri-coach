@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { Apple } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
@@ -83,6 +84,9 @@ export function FoodSearchDialog({
         resetState();
         resetQuantity();
         onOpenChange(false);
+      } catch (error) {
+        toast.error('Erro ao adicionar alimento. Tente novamente.');
+        console.error('Error adding food:', error);
       } finally {
         setIsAdding(false);
       }
@@ -102,6 +106,9 @@ export function FoodSearchDialog({
         resetQuantity();
         onOpenChange(false);
       }
+    } catch (error) {
+      toast.error('Erro ao adicionar alimento. Tente novamente.');
+      console.error('Error adding food:', error);
     } finally {
       setIsAdding(false);
     }
