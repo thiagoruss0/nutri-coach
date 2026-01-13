@@ -30,6 +30,56 @@ export interface DailyNutritionData {
   fat: number;
 }
 
+// Safe parsers for JSONB fields
+const parseDeficitAdjustments = (data: unknown): DeficitAdjustment[] => {
+  if (!Array.isArray(data)) return [];
+  return data.filter((item): item is DeficitAdjustment => 
+    typeof item === 'object' && 
+    item !== null &&
+    'date' in item && typeof (item as Record<string, unknown>).date === 'string' &&
+    'from' in item && typeof (item as Record<string, unknown>).from === 'number' &&
+    'to' in item && typeof (item as Record<string, unknown>).to === 'number'
+  );
+};
+
+const parseAIHighlights = (data: unknown): AIHighlight[] => {
+  if (!Array.isArray(data)) return [];
+  return data.filter((item): item is AIHighlight =>
+    typeof item === 'object' &&
+    item !== null &&
+    'type' in item && ['positive', 'warning', 'neutral'].includes((item as Record<string, unknown>).type as string) &&
+    'text' in item && typeof (item as Record<string, unknown>).text === 'string'
+  );
+};
+
+const parseStringArray = (data: unknown): string[] => {
+  if (!Array.isArray(data)) return [];
+  return data.filter((item): item is string => typeof item === 'string');
+};
+
+const parseDailyWeightData = (data: unknown): DailyWeightData[] => {
+  if (!Array.isArray(data)) return [];
+  return data.filter((item): item is DailyWeightData =>
+    typeof item === 'object' &&
+    item !== null &&
+    'date' in item && typeof (item as Record<string, unknown>).date === 'string' &&
+    'weight' in item && typeof (item as Record<string, unknown>).weight === 'number'
+  );
+};
+
+const parseDailyNutritionData = (data: unknown): DailyNutritionData[] => {
+  if (!Array.isArray(data)) return [];
+  return data.filter((item): item is DailyNutritionData =>
+    typeof item === 'object' &&
+    item !== null &&
+    'date' in item && typeof (item as Record<string, unknown>).date === 'string' &&
+    'calories' in item && typeof (item as Record<string, unknown>).calories === 'number' &&
+    'protein' in item && typeof (item as Record<string, unknown>).protein === 'number' &&
+    'carbs' in item && typeof (item as Record<string, unknown>).carbs === 'number' &&
+    'fat' in item && typeof (item as Record<string, unknown>).fat === 'number'
+  );
+};
+
 export interface MonthlyReport {
   id: string;
   user_id: string;
@@ -89,14 +139,14 @@ export function useMonthlyReports() {
         return [];
       }
 
-      // Parse JSONB fields
+      // Parse JSONB fields with validation
       return (data || []).map(report => ({
         ...report,
-        deficit_adjustments: (report.deficit_adjustments as unknown as DeficitAdjustment[]) || [],
-        ai_highlights: (report.ai_highlights as unknown as AIHighlight[]) || [],
-        ai_recommendations: (report.ai_recommendations as unknown as string[]) || [],
-        daily_weight_data: (report.daily_weight_data as unknown as DailyWeightData[]) || [],
-        daily_nutrition_data: (report.daily_nutrition_data as unknown as DailyNutritionData[]) || [],
+        deficit_adjustments: parseDeficitAdjustments(report.deficit_adjustments),
+        ai_highlights: parseAIHighlights(report.ai_highlights),
+        ai_recommendations: parseStringArray(report.ai_recommendations),
+        daily_weight_data: parseDailyWeightData(report.daily_weight_data),
+        daily_nutrition_data: parseDailyNutritionData(report.daily_nutrition_data),
       })) as MonthlyReport[];
     },
     enabled: !!user,
