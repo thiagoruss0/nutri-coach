@@ -101,7 +101,7 @@ export function TDEECalculator({
   const tdee = selectedBMR.value * activityMultiplier;
 
   // Compare with current targets
-  const targetComparison = dailyTargets ? {
+  const targetComparison = dailyTargets && tdee > 0 ? {
     difference: dailyTargets.calories - tdee,
     percentage: ((dailyTargets.calories - tdee) / tdee) * 100,
   } : null;
