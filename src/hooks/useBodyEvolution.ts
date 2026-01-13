@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserConfiguration } from '@/hooks/useUserConfiguration';
@@ -43,6 +44,7 @@ const initialFormData: FormData = {
 export function useBodyEvolution() {
   const { user } = useAuth();
   const { config, syncCurrentWeight } = useUserConfiguration();
+  const queryClient = useQueryClient();
   
   // Records state
   const [records, setRecords] = useState<BodyEvolution[]>([]);
@@ -112,6 +114,8 @@ export function useBodyEvolution() {
     if (!error) {
       await fetchRecords();
       await syncCurrentWeight(weightValue, formData.date, 'evolution');
+      // Invalidar user-configuration para sincronizar peso em todos os componentes
+      queryClient.invalidateQueries({ queryKey: ['user-configuration'] });
       closeDialog();
       toast.success('Registro salvo com sucesso!');
     } else {

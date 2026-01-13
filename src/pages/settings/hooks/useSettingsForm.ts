@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
+import { useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Phase, PHASE_PRESETS, UserConfiguration } from '@/hooks/useUserConfiguration';
@@ -41,6 +42,7 @@ function configToFormValues(config: UserConfiguration): SettingsFormValues {
 
 export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseSettingsFormProps) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const configIdRef = useRef<string | null>(null);
   
   // React Hook Form setup
@@ -142,11 +144,13 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
     
     if (result.success) {
       setSaved(true);
+      // Invalidar user-configuration para sincronizar em todos os componentes
+      queryClient.invalidateQueries({ queryKey: ['user-configuration'] });
       toast.success('Configurações salvas com sucesso!');
     } else {
       toast.error(`Erro ao salvar: ${result.error || 'Tente novamente'}`);
     }
-  }, [config, updateConfig, getValues]);
+  }, [config, updateConfig, getValues, queryClient]);
 
   // Auto-hide saved indicator after 2 seconds
   useTimeout(() => setSaved(false), saved ? 2000 : null);
