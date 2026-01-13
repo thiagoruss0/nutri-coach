@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { Phase, PHASE_PRESETS, UserConfiguration } from '@/hooks/useUserConfiguration';
+import { Phase, MACRO_RANGES, UserConfiguration } from '@/hooks/useUserConfiguration';
 import { SettingsFormState, SettingsFormActions } from '../types';
 import { settingsFormSchema, SettingsFormValues, defaultFormValues } from '../schema';
 import { useTimeout } from '@/hooks/useTimeout';
@@ -107,10 +107,10 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
 
   const handlePhaseChange = useCallback((newPhase: Phase) => {
     setValue('goal', newPhase);
-    const preset = PHASE_PRESETS[newPhase];
-    setValue('proteinPerKg', preset.protein_per_kg.toString());
-    setValue('carbsPerKg', preset.carbs_per_kg.toString());
-    setValue('fatPerKg', preset.fat_per_kg.toString());
+    const range = MACRO_RANGES[newPhase];
+    setValue('proteinPerKg', range.protein.default.toString());
+    setValue('carbsPerKg', range.carbs_per_kg.default.toString());
+    setValue('fatPerKg', range.fat_per_kg.default.toString());
   }, [setValue]);
 
   const toggleTrainingDay = useCallback((day: number) => {
