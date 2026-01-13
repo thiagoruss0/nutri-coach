@@ -117,8 +117,10 @@ export function useGoalAlerts() {
       const progress = isGoalAchieved 
         ? 100 
         : initialDiff > 0 
-        ? Math.min(99, Math.max(0, ((initialDiff - weightDiff) / initialDiff) * 100))
-        : 0;
+          ? Math.min(99, Math.max(0, ((initialDiff - weightDiff) / initialDiff) * 100))
+          : initialDiff === 0 
+            ? 100  // Meta já atingida - proteção contra divisão por zero
+            : 0;   // initialDiff < 0 (edge case seguro)
 
       if (isGoalAchieved) {
         // Meta realmente alcançada
