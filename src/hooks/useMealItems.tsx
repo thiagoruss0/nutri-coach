@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { Food } from './useFoods';
+import { getErrorMessage } from '@/lib/errorUtils';
 
 export interface MealFoodItem {
   id: string;
@@ -55,9 +56,9 @@ export function useMealItems(consumedMealId: string | null) {
         if (!cancelled) {
           setItems((data || []) as MealFoodItem[]);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (!cancelled) {
-          setError(err.message);
+          setError(getErrorMessage(err));
         }
       } finally {
         if (!cancelled) {
@@ -87,8 +88,8 @@ export function useMealItems(consumedMealId: string | null) {
 
       if (fetchError) throw fetchError;
       setItems((data || []) as MealFoodItem[]);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -129,8 +130,8 @@ export function useMealItems(consumedMealId: string | null) {
       const newItem = data as MealFoodItem;
       setItems(prev => [...prev, newItem]);
       return newItem;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
       return null;
     }
   }, [consumedMealId]);
@@ -164,8 +165,8 @@ export function useMealItems(consumedMealId: string | null) {
           : item
       ));
       return true;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
       return false;
     }
   }, []);
@@ -181,8 +182,8 @@ export function useMealItems(consumedMealId: string | null) {
 
       setItems(prev => prev.filter(item => item.id !== itemId));
       return true;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
       return false;
     }
   }, []);
@@ -221,8 +222,8 @@ export function useMealItems(consumedMealId: string | null) {
           : item
       ));
       return true;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
       return false;
     }
   }, [items]);

@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { toast } from 'sonner';
 import { syncQueue } from '@/lib/syncQueue';
+import { getErrorMessage } from '@/lib/errorUtils';
 
 export type Phase = 'CUT' | 'MANTER' | 'GANHO';
 
@@ -232,9 +233,9 @@ export function useUserConfiguration() {
         if (insertError) throw insertError;
         setConfig(newConfig as UserConfiguration);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error fetching config:', err);
-      setError(err.message);
+      setError(getErrorMessage(err));
       // DO NOT clear config here - keep previous data if available
     } finally {
       setLoading(false);
@@ -255,9 +256,10 @@ export function useUserConfiguration() {
       if (error) throw error;
       setConfig(data as UserConfiguration);
       return { success: true };
-    } catch (err: any) {
-      setError(err.message);
-      return { success: false, error: err.message };
+    } catch (err: unknown) {
+      const message = getErrorMessage(err);
+      setError(message);
+      return { success: false, error: message };
     }
   };
 
@@ -488,7 +490,7 @@ export function useUserConfiguration() {
       toast.success(`Peso atualizado de ${sourceLabel}`, {
         description: `${previousWeight} kg → ${newWeight} kg`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[syncCurrentWeight] Failed:', err);
       toast.error('Erro ao sincronizar peso', {
         description: 'Tente novamente mais tarde',

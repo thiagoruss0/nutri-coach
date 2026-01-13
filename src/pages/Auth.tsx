@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dumbbell, Flame, Target } from 'lucide-react';
 import { z } from 'zod';
+import { getZodErrorMessage } from '@/lib/errorUtils';
 
 const emailSchema = z.string().email('Email inválido');
 const passwordSchema = z.string().min(6, 'Senha deve ter pelo menos 6 caracteres');
@@ -40,8 +41,8 @@ export default function Auth() {
     try {
       emailSchema.parse(loginEmail);
       passwordSchema.parse(loginPassword);
-    } catch (err: any) {
-      setError(err.errors?.[0]?.message || 'Dados inválidos');
+    } catch (err: unknown) {
+      setError(getZodErrorMessage(err) || 'Dados inválidos');
       return;
     }
 
@@ -65,8 +66,8 @@ export default function Auth() {
     try {
       emailSchema.parse(signupEmail);
       passwordSchema.parse(signupPassword);
-    } catch (err: any) {
-      setError(err.errors?.[0]?.message || 'Dados inválidos');
+    } catch (err: unknown) {
+      setError(getZodErrorMessage(err) || 'Dados inválidos');
       return;
     }
 

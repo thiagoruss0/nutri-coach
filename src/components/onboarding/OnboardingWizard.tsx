@@ -5,8 +5,9 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
-import { useUserConfiguration, Phase, PHASE_PRESETS } from '@/hooks/useUserConfiguration';
+import { useUserConfiguration, PHASE_PRESETS } from '@/hooks/useUserConfiguration';
 import { ACTIVITY_LEVELS } from '@/components/TDEECalculator';
+import type { ValidationField } from './types';
 import { Target, Flame, Scale, Activity, Zap, Sparkles, User, AlertCircle, TrendingDown, TrendingUp, Calendar, Percent, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { TOTAL_STEPS } from './constants';
@@ -142,7 +143,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
                         type="number"
                         step={field.step}
                         value={field.value}
-                        onChange={(e) => { field.setter(e.target.value); state.clearError(field.id as any); }}
+                        onChange={(e) => { field.setter(e.target.value); state.clearError(field.id as ValidationField); }}
                         className={cn("text-center text-xl font-display h-12", field.error && "border-destructive")}
                       />
                       <span className="text-sm text-muted-foreground">{field.unit}</span>

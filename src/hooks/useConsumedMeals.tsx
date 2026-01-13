@@ -79,10 +79,11 @@ export function useConsumedMeals(date: string) {
       const fetchedMeals = (data || []) as ConsumedMeal[];
       setMeals(fetchedMeals);
       saveToCache(user.id, date, fetchedMeals);
-    } catch (err: any) {
+    } catch (err: unknown) {
       // Only set error if we don't have cached data
+      const message = err instanceof Error ? err.message : 'Erro desconhecido';
       if (meals.length === 0) {
-        setError(err.message);
+        setError(message);
       }
       console.error('[useConsumedMeals] Fetch error:', err);
     } finally {
