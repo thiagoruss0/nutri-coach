@@ -4,10 +4,13 @@ import { useForm } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
+import { format } from 'date-fns';
 import { Phase, PHASE_PRESETS, UserConfiguration } from '@/hooks/useUserConfiguration';
 import { SettingsFormState, SettingsFormActions } from '../types';
 import { settingsFormSchema, SettingsFormValues, defaultFormValues } from '../schema';
 import { useTimeout } from '@/hooks/useTimeout';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
 
 interface UseSettingsFormProps {
   config: UserConfiguration | null;
@@ -43,6 +46,7 @@ function configToFormValues(config: UserConfiguration): SettingsFormValues {
 export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseSettingsFormProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const configIdRef = useRef<string | null>(null);
   
   // React Hook Form setup
@@ -116,10 +120,27 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
     const values = getValues();
     setSaving(true);
     
-    const weightChanged = parseFloat(values.weight) !== config?.current_weight;
+    const newWeight = parseFloat(values.weight) || 70;
+    const weightChanged = newWeight !== config?.current_weight;
+    
+    // Se o peso mudou, também registrar na body_evolution para sincronização bidirecional
+    if (weightChanged && user) {
+      const today = format(new Date(), 'yyyy-MM-dd');
+      
+      await supabase
+        .from('body_evolution')
+        .upsert(
+          {
+            user_id: user.id,
+            date: today,
+            weight: newWeight,
+          },
+          { onConflict: 'user_id,date' }
+        );
+    }
     
     const result = await updateConfig({
-      current_weight: parseFloat(values.weight) || 70,
+      current_weight: newWeight,
       goal: values.goal,
       protein_per_kg: parseFloat(values.proteinPerKg) || 2.0,
       carbs_per_kg: parseFloat(values.carbsPerKg) || 3.0,
@@ -136,7 +157,7 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
       auto_adjust_deficit: values.autoAdjustDeficit,
       ...(weightChanged && {
         weight_source: 'manual' as const,
-        weight_synced_at: null
+        weight_synced_at: new Date().toISOString()
       })
     });
     
@@ -144,13 +165,18 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
     
     if (result.success) {
       setSaved(true);
-      // Invalidar user-configuration para sincronizar em todos os componentes
+      // Invalidar queries para sincronizar em todos os componentes
       queryClient.invalidateQueries({ queryKey: ['user-configuration'] });
+      // Invalidar queries de peso para atualizar o Dashboard
+      queryClient.invalidateQueries({ queryKey: ['weight-today'] });
+      queryClient.invalidateQueries({ queryKey: ['weight-last'] });
+      queryClient.invalidateQueries({ queryKey: ['weight-last-7-days'] });
+      queryClient.invalidateQueries({ queryKey: ['body-evolution'] });
       toast.success('Configurações salvas com sucesso!');
     } else {
       toast.error(`Erro ao salvar: ${result.error || 'Tente novamente'}`);
     }
-  }, [config, updateConfig, getValues, queryClient]);
+  }, [config, updateConfig, getValues, queryClient, user]);
 
   // Auto-hide saved indicator after 2 seconds
   useTimeout(() => setSaved(false), saved ? 2000 : null);
