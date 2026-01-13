@@ -2,6 +2,7 @@ import { useState, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { getErrorMessage, isNetworkError } from '@/lib/errorUtils';
+import { toast } from 'sonner';
 
 export interface Food {
   id: string;
@@ -112,7 +113,15 @@ export function useFoods() {
       // Only update error state if this is still the latest request
       if (currentRequestId === requestIdRef.current) {
         console.error('Food search failed:', err);
-        setError(getErrorMessage(err));
+        const message = getErrorMessage(err);
+        setError(message);
+        
+        // Toast notification for immediate user feedback
+        toast.error(
+          isNetworkError(err) 
+            ? 'Verifique sua conexão e tente novamente.' 
+            : 'Erro ao buscar alimentos. Tente novamente.'
+        );
       }
       return [];
     } finally {
