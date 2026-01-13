@@ -1,0 +1,145 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { format, subDays } from 'date-fns';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+import { useUserConfiguration } from '@/hooks/useUserConfiguration';
+import { toast } from 'sonner';
+
+interface WeightRecord {
+  weight: number;
+  date: string;
+}
+
+interface UseDailyWeightReturn {
+  todayRecord: WeightRecord | null;
+  lastRecord: WeightRecord | null;
+  weekAgoRecord: WeightRecord | null;
+  weeklyChange: number | null;
+  distanceToGoal: number | null;
+  hasLoggedToday: boolean;
+  saveWeight: (weight: number) => Promise<void>;
+  isSaving: boolean;
+  isLoading: boolean;
+}
+
+export function useDailyWeight(): UseDailyWeightReturn {
+  const { user } = useAuth();
+  const { config, syncCurrentWeight } = useUserConfiguration();
+  const queryClient = useQueryClient();
+  const today = format(new Date(), 'yyyy-MM-dd');
+
+  // Query: Registro de hoje
+  const { data: todayRecord, isLoading: loadingToday } = useQuery({
+    queryKey: ['weight-today', user?.id, today],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('body_evolution')
+        .select('weight, date')
+        .eq('user_id', user!.id)
+        .eq('date', today)
+        .maybeSingle();
+      
+      if (error) throw error;
+      return data as WeightRecord | null;
+    },
+    enabled: !!user?.id,
+  });
+
+  // Query: Último registro
+  const { data: lastRecord, isLoading: loadingLast } = useQuery({
+    queryKey: ['weight-last', user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('body_evolution')
+        .select('weight, date')
+        .eq('user_id', user!.id)
+        .order('date', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      
+      if (error) throw error;
+      return data as WeightRecord | null;
+    },
+    enabled: !!user?.id,
+  });
+
+  // Query: Registro de ~7 dias atrás
+  const { data: weekAgoRecord } = useQuery({
+    queryKey: ['weight-week-ago', user?.id],
+    queryFn: async () => {
+      const weekAgo = format(subDays(new Date(), 7), 'yyyy-MM-dd');
+      const { data, error } = await supabase
+        .from('body_evolution')
+        .select('weight, date')
+        .eq('user_id', user!.id)
+        .lte('date', weekAgo)
+        .order('date', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      
+      if (error) throw error;
+      return data as WeightRecord | null;
+    },
+    enabled: !!user?.id,
+  });
+
+  // Mutation: Salvar peso
+  const saveMutation = useMutation({
+    mutationFn: async (weight: number) => {
+      if (!user) throw new Error('Usuário não autenticado');
+
+      // Upsert no body_evolution (inserir ou atualizar se já existe hoje)
+      const { error } = await supabase
+        .from('body_evolution')
+        .upsert(
+          {
+            user_id: user.id,
+            date: today,
+            weight,
+          },
+          { onConflict: 'user_id,date' }
+        );
+
+      if (error) throw error;
+
+      // Sincronizar current_weight na configuração do usuário
+      await syncCurrentWeight(weight, today, 'evolution');
+    },
+    onSuccess: () => {
+      // Invalidar queries relacionadas
+      queryClient.invalidateQueries({ queryKey: ['weight-today'] });
+      queryClient.invalidateQueries({ queryKey: ['weight-last'] });
+      queryClient.invalidateQueries({ queryKey: ['weight-week-ago'] });
+      queryClient.invalidateQueries({ queryKey: ['last-weight-record'] });
+      queryClient.invalidateQueries({ queryKey: ['body-evolution'] });
+      toast.success('Peso registrado com sucesso!');
+    },
+    onError: (error) => {
+      console.error('Erro ao salvar peso:', error);
+      toast.error('Erro ao salvar peso');
+    },
+  });
+
+  // Cálculos derivados
+  const currentWeight = todayRecord?.weight ?? lastRecord?.weight;
+  
+  const weeklyChange = currentWeight && weekAgoRecord
+    ? Number((currentWeight - weekAgoRecord.weight).toFixed(1))
+    : null;
+
+  const distanceToGoal = config?.target_weight && currentWeight
+    ? Number((config.target_weight - currentWeight).toFixed(1))
+    : null;
+
+  return {
+    todayRecord,
+    lastRecord,
+    weekAgoRecord,
+    weeklyChange,
+    distanceToGoal,
+    hasLoggedToday: !!todayRecord,
+    saveWeight: saveMutation.mutateAsync,
+    isSaving: saveMutation.isPending,
+    isLoading: loadingToday || loadingLast,
+  };
+}

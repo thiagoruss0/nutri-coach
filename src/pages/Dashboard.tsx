@@ -11,6 +11,7 @@ import { PerformanceInput } from '@/components/PerformanceInput';
 import { DeficitIndicator } from '@/components/DeficitIndicator';
 import { GoalAlertsCard } from '@/components/GoalAlertsCard';
 import { WeeklyCheckinCard } from '@/components/WeeklyCheckinCard';
+import { QuickWeightCard } from '@/components/QuickWeightCard';
 import { useAlerts } from '@/hooks/useAlerts';
 import { useConsumedMeals } from '@/hooks/useConsumedMeals';
 import { useUserConfiguration } from '@/hooks/useUserConfiguration';
@@ -33,6 +34,9 @@ export default function Dashboard() {
           <h1 className="font-display text-4xl">Dashboard</h1>
           <DateSelector date={selectedDate} onChange={setSelectedDate} />
         </div>
+
+        {/* Quick Weight Card */}
+        <QuickWeightCard />
 
         {/* Weekly Check-in Card */}
         <WeeklyCheckinCard />
