@@ -30,8 +30,8 @@ export function useSettingsCalculations({
     const diff = target - current;
     
     if (isNaN(diff)) return null;
-    if (diff < -1) return 'CUT';
-    if (diff > 1) return 'GANHO';
+    if (diff <= -1) return 'CUT';
+    if (diff >= 1) return 'GANHO';
     return 'MANTER';
   }, [targetWeight, weight]);
 
