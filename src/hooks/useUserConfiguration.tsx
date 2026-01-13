@@ -263,6 +263,56 @@ export function useUserConfiguration() {
     }
   };
 
+  // Flush pending updates immediately (called on unmount or beforeunload)
+  const flushPendingUpdates = useCallback(() => {
+    if (Object.keys(pendingUpdatesRef.current).length === 0) return;
+    
+    // Cancel pending timer
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    
+    // Enqueue immediately
+    const updatesToSave = { ...pendingUpdatesRef.current };
+    pendingUpdatesRef.current = {};
+    
+    if (user) {
+      syncQueue.enqueue({
+        type: 'update',
+        table: 'user_configurations',
+        data: updatesToSave,
+        filter: { user_id: user.id },
+        maxRetries: 5,
+      });
+      syncQueue.flushSync(); // Ensure saved to localStorage
+    }
+    
+    setPendingCount(0);
+  }, [user]);
+
+  // Cleanup: flush pending updates when component unmounts
+  useEffect(() => {
+    return () => {
+      flushPendingUpdates();
+    };
+  }, [flushPendingUpdates]);
+
+  // Prevent data loss on page close/refresh
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (Object.keys(pendingUpdatesRef.current).length > 0) {
+        flushPendingUpdates();
+        // Browser may show native confirmation dialog
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [flushPendingUpdates]);
+
   // Debounced update for sliders - uses sync queue for offline support
   const updateConfigDebounced = useCallback((updates: Partial<UserConfiguration>) => {
     if (!user || !config) return;
