@@ -66,6 +66,8 @@ export function useBioimpedanceRecords() {
     },
     onSuccess: async (result) => {
       queryClient.invalidateQueries({ queryKey: ['body-evolution'] });
+      // Invalidar user-configuration para sincronizar peso em todos os componentes
+      queryClient.invalidateQueries({ queryKey: ['user-configuration'] });
       
       if (result) {
         await syncCurrentWeight(result.weight, result.date, 'bioimpedance');

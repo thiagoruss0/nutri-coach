@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { toast } from 'sonner';
@@ -185,11 +186,12 @@ const defaultConfig: Omit<UserConfiguration, 'id' | 'user_id'> = {
   weight_synced_at: null,
 };
 
+// Query key for user configuration - exported for invalidation from other hooks
+export const USER_CONFIG_QUERY_KEY = 'user-configuration';
+
 export function useUserConfiguration() {
   const { user } = useAuth();
-  const [config, setConfig] = useState<UserConfiguration | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const [isSyncing, setIsSyncing] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [lastSaveStatus, setLastSaveStatus] = useState<'idle' | 'success' | 'error'>('idle');
@@ -199,22 +201,17 @@ export function useUserConfiguration() {
   // Pending updates accumulator
   const pendingUpdatesRef = useRef<Partial<UserConfiguration>>({});
 
-  useEffect(() => {
-    if (!user) {
-      setConfig(null);
-      setLoading(false);
-      return;
-    }
+  // React Query for fetching config
+  const { 
+    data: config, 
+    isLoading: loading, 
+    error: queryError,
+    refetch 
+  } = useQuery({
+    queryKey: [USER_CONFIG_QUERY_KEY, user?.id],
+    queryFn: async (): Promise<UserConfiguration | null> => {
+      if (!user) return null;
 
-    fetchConfig();
-  }, [user]);
-
-  const fetchConfig = async () => {
-    if (!user) return;
-
-    try {
-      setLoading(true);
-      setError(null);
       const { data, error: fetchError } = await supabase
         .from('user_configurations')
         .select('*')
@@ -224,7 +221,7 @@ export function useUserConfiguration() {
       if (fetchError) throw fetchError;
 
       if (data) {
-        setConfig(data as UserConfiguration);
+        return data as UserConfiguration;
       } else {
         // Create default config for new user
         const { data: newConfig, error: insertError } = await supabase
@@ -234,34 +231,34 @@ export function useUserConfiguration() {
           .single();
 
         if (insertError) throw insertError;
-        setConfig(newConfig as UserConfiguration);
+        return newConfig as UserConfiguration;
       }
-    } catch (err: unknown) {
-      log.error('Error fetching config:', err);
-      setError(getErrorMessage(err));
-      // DO NOT clear config here - keep previous data if available
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    enabled: !!user?.id,
+    staleTime: 30000, // 30 seconds
+  });
+
+  const error = queryError ? getErrorMessage(queryError) : null;
 
   const updateConfig = async (updates: Partial<UserConfiguration>): Promise<{ success: boolean; error?: string }> => {
     if (!user || !config) return { success: false, error: 'No user or config' };
 
     try {
-      const { data, error } = await supabase
+      const { data, error: updateError } = await supabase
         .from('user_configurations')
         .update(updates)
         .eq('user_id', user.id)
         .select()
         .single();
 
-      if (error) throw error;
-      setConfig(data as UserConfiguration);
+      if (updateError) throw updateError;
+      
+      // Update the React Query cache directly for immediate UI update
+      queryClient.setQueryData([USER_CONFIG_QUERY_KEY, user.id], data as UserConfiguration);
+      
       return { success: true };
     } catch (err: unknown) {
       const message = getErrorMessage(err);
-      setError(message);
       return { success: false, error: message };
     }
   };
@@ -331,8 +328,10 @@ export function useUserConfiguration() {
     // Count pending updates
     setPendingCount(Object.keys(pendingUpdatesRef.current).length);
     
-    // Optimistically update local state immediately
-    setConfig(prev => prev ? { ...prev, ...updates } : prev);
+    // Optimistically update React Query cache immediately
+    queryClient.setQueryData([USER_CONFIG_QUERY_KEY, user.id], (prev: UserConfiguration | null | undefined) => 
+      prev ? { ...prev, ...updates } : prev
+    );
     
     // Clear existing timer
     if (debounceTimerRef.current) {
@@ -515,9 +514,11 @@ export function useUserConfiguration() {
     if (previousWeight === newWeight) return;
     
     try {
+      log.log('syncCurrentWeight called:', { newWeight, recordDate: recordTimestamp, source, previousWeight });
+      
       // Atomic update with timestamp condition - prevents race conditions
       // Only updates if: weight_synced_at is NULL OR recordTimestamp is newer
-      const { data, error } = await supabase
+      const { data, error: syncError } = await supabase
         .from('user_configurations')
         .update({
           current_weight: newWeight,
@@ -529,9 +530,9 @@ export function useUserConfiguration() {
         .select()
         .maybeSingle();
 
-      if (error) {
-        log.error('syncCurrentWeight error:', error);
-        throw error;
+      if (syncError) {
+        log.error('syncCurrentWeight error:', syncError);
+        throw syncError;
       }
 
       // If no rows were updated, a more recent record already exists
@@ -540,8 +541,13 @@ export function useUserConfiguration() {
         return;
       }
 
-      // Update local state with the confirmed data
-      setConfig(data as UserConfiguration);
+      log.log('syncCurrentWeight success:', { updatedWeight: data.current_weight });
+
+      // Update React Query cache for all instances to sync
+      queryClient.setQueryData([USER_CONFIG_QUERY_KEY, user.id], data as UserConfiguration);
+      
+      // Also invalidate to ensure fresh data on next access
+      queryClient.invalidateQueries({ queryKey: [USER_CONFIG_QUERY_KEY] });
       
       // Show toast notification
       const sourceLabel = source === 'evolution' ? 'Evolução' : 'Bioimpedância';
@@ -557,7 +563,7 @@ export function useUserConfiguration() {
   };
 
   return { 
-    config, 
+    config: config ?? null, 
     loading, 
     error,
     isSyncing,
@@ -574,6 +580,6 @@ export function useUserConfiguration() {
     disableTDEE,
     updateDeficitPercentage,
     syncCurrentWeight,
-    refetch: fetchConfig 
+    refetch 
   };
 }

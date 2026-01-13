@@ -128,13 +128,15 @@ export function useDailyWeight(): UseDailyWeightReturn {
       await syncCurrentWeight(weight, today, 'evolution');
     },
     onSuccess: () => {
-  // Invalidar queries relacionadas
+      // Invalidar queries relacionadas
       queryClient.invalidateQueries({ queryKey: ['weight-today'] });
       queryClient.invalidateQueries({ queryKey: ['weight-last'] });
       queryClient.invalidateQueries({ queryKey: ['weight-week-ago'] });
       queryClient.invalidateQueries({ queryKey: ['weight-last-7-days'] });
       queryClient.invalidateQueries({ queryKey: ['last-weight-record'] });
       queryClient.invalidateQueries({ queryKey: ['body-evolution'] });
+      // Invalidar user-configuration para sincronizar peso em todos os componentes
+      queryClient.invalidateQueries({ queryKey: ['user-configuration'] });
       toast.success('Peso registrado com sucesso!');
     },
     onError: (error) => {
