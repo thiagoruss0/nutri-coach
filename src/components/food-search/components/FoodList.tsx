@@ -1,0 +1,76 @@
+import { Loader2, Plus } from 'lucide-react';
+import { Food } from '@/hooks/useFoods';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Button } from '@/components/ui/button';
+import { FoodItem } from './FoodItem';
+
+interface FoodListProps {
+  query: string;
+  foods: Food[];
+  loading: boolean;
+  error: string | null;
+  onSelectFood: (food: Food) => void;
+  onCreateCustom: () => void;
+}
+
+export function FoodList({ 
+  query, 
+  foods, 
+  loading, 
+  error, 
+  onSelectFood, 
+  onCreateCustom 
+}: FoodListProps) {
+  const hasQuery = query.length >= 2;
+  const hasResults = foods.length > 0;
+
+  return (
+    <div className="flex flex-col min-h-0 flex-1">
+      {hasQuery && hasResults && !loading && (
+        <p className="text-xs text-muted-foreground mb-2">
+          {foods.length} resultado{foods.length !== 1 ? 's' : ''} encontrado{foods.length !== 1 ? 's' : ''}
+        </p>
+      )}
+      <ScrollArea className="h-[350px] border rounded-md">
+        {!hasQuery ? (
+          <div className="py-8 text-center text-muted-foreground text-sm">
+            Digite pelo menos 2 caracteres para buscar
+          </div>
+        ) : error ? (
+          <div className="py-8 text-center text-destructive text-sm">
+            Erro ao buscar alimentos. Tente novamente.
+          </div>
+        ) : loading ? (
+          <div className="py-8 text-center text-muted-foreground text-sm">
+            <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
+            Buscando alimentos...
+          </div>
+        ) : !hasResults ? (
+          <div className="py-8 text-center space-y-4">
+            <p className="text-muted-foreground text-sm">
+              Nenhum alimento encontrado para "{query}"
+            </p>
+            <Button
+              variant="outline"
+              onClick={onCreateCustom}
+              className="gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              Criar alimento personalizado
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-2 p-2">
+            {foods.map((food) => (
+              <FoodItem 
+                key={food.id} 
+                food={food} 
+                onSelect={onSelectFood} 
+              />
+            ))}
+          </div>
+        )}
+      </ScrollArea>
+    </div>
+  );
+}
