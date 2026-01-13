@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, CheckCircle, XCircle, Circle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useTimeout } from '@/hooks/useTimeout';
 
 interface SyncIndicatorProps {
   isSyncing: boolean;
@@ -12,14 +13,17 @@ interface SyncIndicatorProps {
 export function SyncIndicator({ isSyncing, pendingCount, lastSaveStatus }: SyncIndicatorProps) {
   const [showSuccess, setShowSuccess] = useState(false);
 
-  // Show "Salvo" for 2 seconds after success
+  const shouldShowSuccess = lastSaveStatus === 'success' && !isSyncing && pendingCount === 0;
+
+  // Show "Salvo" when conditions are met
   useEffect(() => {
-    if (lastSaveStatus === 'success' && !isSyncing && pendingCount === 0) {
+    if (shouldShowSuccess) {
       setShowSuccess(true);
-      const timer = setTimeout(() => setShowSuccess(false), 2000);
-      return () => clearTimeout(timer);
     }
-  }, [lastSaveStatus, isSyncing, pendingCount]);
+  }, [shouldShowSuccess]);
+
+  // Auto-hide after 2 seconds
+  useTimeout(() => setShowSuccess(false), showSuccess ? 2000 : null);
 
   // Syncing state - highest priority
   if (isSyncing) {

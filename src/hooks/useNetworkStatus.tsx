@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createLogger } from '@/utils/logger';
+import { useTimeout } from '@/hooks/useTimeout';
 
 const log = createLogger('NetworkStatus');
 
@@ -16,15 +17,23 @@ export function useNetworkStatus() {
   const [wasOffline, setWasOffline] = useState(false);
   const [lastOnlineAt, setLastOnlineAt] = useState<Date | null>(null);
 
+  const [clearWasOffline, setClearWasOffline] = useState(false);
+
   const handleOnline = useCallback(() => {
     log.log('Online');
     setIsOnline(true);
     setLastOnlineAt(new Date());
     if (wasOffline) {
-      // Keep wasOffline true for a moment so UI can show "reconnected" message
-      setTimeout(() => setWasOffline(false), 3000);
+      // Trigger the timeout to clear wasOffline
+      setClearWasOffline(true);
     }
   }, [wasOffline]);
+
+  // Keep wasOffline true for a moment so UI can show "reconnected" message
+  useTimeout(() => {
+    setWasOffline(false);
+    setClearWasOffline(false);
+  }, clearWasOffline ? 3000 : null);
 
   const handleOffline = useCallback(() => {
     log.log('Offline');

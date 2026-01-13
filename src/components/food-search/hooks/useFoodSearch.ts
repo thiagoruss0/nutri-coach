@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Food, useFoods } from '@/hooks/useFoods';
-import { hasNaturalUnit } from '../utils/unitHelpers';
+import { useDebounce } from '@/hooks/useDebounce';
 
 interface CustomFoodData {
   name: string;
@@ -30,14 +30,13 @@ export function useFoodSearch() {
   const [isAdding, setIsAdding] = useState(false);
 
   // Debounced search
+  const debouncedQuery = useDebounce(query, 300);
+
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (query.length >= 2) {
-        searchFoods(query);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [query, searchFoods]);
+    if (debouncedQuery.length >= 2) {
+      searchFoods(debouncedQuery);
+    }
+  }, [debouncedQuery, searchFoods]);
 
   const handleSelectFood = useCallback((food: Food) => {
     setSelectedFood(food);

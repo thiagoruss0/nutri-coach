@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Phase, PHASE_PRESETS, UserConfiguration } from '@/hooks/useUserConfiguration';
 import { SettingsFormState, SettingsFormActions } from '../types';
 import { settingsFormSchema, SettingsFormValues, defaultFormValues } from '../schema';
+import { useTimeout } from '@/hooks/useTimeout';
 
 interface UseSettingsFormProps {
   config: UserConfiguration | null;
@@ -142,11 +143,13 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
     if (result.success) {
       setSaved(true);
       toast.success('Configurações salvas com sucesso!');
-      setTimeout(() => setSaved(false), 2000);
     } else {
       toast.error(`Erro ao salvar: ${result.error || 'Tente novamente'}`);
     }
   }, [config, updateConfig, getValues]);
+
+  // Auto-hide saved indicator after 2 seconds
+  useTimeout(() => setSaved(false), saved ? 2000 : null);
 
   const handleRestartOnboarding = useCallback(async () => {
     setResettingOnboarding(true);

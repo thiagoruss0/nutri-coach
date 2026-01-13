@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useConfetti } from '@/hooks/useConfetti';
+import { useTimeout } from '@/hooks/useTimeout';
 
 interface ConfettiCelebrationProps {
   trigger: boolean;
@@ -13,30 +14,30 @@ export function ConfettiCelebration({
   storageKey = 'goal_celebration'
 }: ConfettiCelebrationProps) {
   const { celebrate, celebrateEpic, starBurst } = useConfetti();
+  const [shouldCelebrate, setShouldCelebrate] = useState(false);
 
+  // Check if we should celebrate (only once per session)
   useEffect(() => {
-    // Chave única para esta celebração
     const celebrationKey = `confetti_${storageKey}_${type}`;
     const alreadyCelebrated = sessionStorage.getItem(celebrationKey);
 
-    // Só dispara se trigger for true e ainda não tiver celebrado nesta sessão
     if (trigger && !alreadyCelebrated) {
       sessionStorage.setItem(celebrationKey, 'true');
-      
-      // Pequeno delay para garantir que a UI carregou
-      const timer = setTimeout(() => {
-        if (type === 'epic') {
-          celebrateEpic();
-        } else if (type === 'stars') {
-          starBurst();
-        } else {
-          celebrate();
-        }
-      }, 500);
-
-      return () => clearTimeout(timer);
+      setShouldCelebrate(true);
     }
-  }, [trigger, type, storageKey, celebrate, celebrateEpic, starBurst]);
+  }, [trigger, type, storageKey]);
+
+  // Trigger celebration after small delay for UI to load
+  useTimeout(() => {
+    if (type === 'epic') {
+      celebrateEpic();
+    } else if (type === 'stars') {
+      starBurst();
+    } else {
+      celebrate();
+    }
+    setShouldCelebrate(false);
+  }, shouldCelebrate ? 500 : null);
 
   // Componente invisível - só dispara o efeito
   return null;
