@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { useUserConfiguration, Phase } from './useUserConfiguration';
@@ -37,13 +37,7 @@ export function useWeeklySuggestions() {
   const [weeklyStats, setWeeklyStats] = useState<WeeklyStats | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (user && config && dailyTargets) {
-      fetchWeeklyData();
-    }
-  }, [user, config, dailyTargets]);
-
-  const fetchWeeklyData = async () => {
+  const fetchWeeklyData = useCallback(async () => {
     if (!user || !config || !dailyTargets) return;
 
     setLoading(true);
@@ -193,7 +187,13 @@ export function useWeeklySuggestions() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, config, dailyTargets]);
+
+  useEffect(() => {
+    if (user && config && dailyTargets) {
+      fetchWeeklyData();
+    }
+  }, [user, config, dailyTargets, fetchWeeklyData]);
 
   const suggestions = useMemo<WeeklySuggestion[]>(() => {
     if (!config || !weeklyStats || weeklyStats.totalDaysLogged < 3) return [];
