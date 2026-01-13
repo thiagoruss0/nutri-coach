@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Scale, CheckCircle, Loader2, TrendingDown, TrendingUp, Target } from 'lucide-react';
+import { LineChart, Line, ResponsiveContainer, YAxis, Tooltip } from 'recharts';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ export function QuickWeightCard() {
   const { 
     todayRecord, 
     lastRecord, 
+    last7DaysData,
     weeklyChange, 
     distanceToGoal, 
     hasLoggedToday, 
@@ -90,6 +92,43 @@ export function QuickWeightCard() {
 
   const WeeklyIcon = weeklyChange !== null && weeklyChange < 0 ? TrendingDown : TrendingUp;
 
+  // Preparar dados para sparkline
+  const sparklineData = last7DaysData.map(record => ({
+    date: record.date,
+    weight: Number(record.weight),
+  }));
+
+  // Determinar cor do sparkline baseado na tendência
+  const getSparklineColor = () => {
+    if (sparklineData.length < 2) return 'hsl(var(--muted-foreground))';
+    const first = sparklineData[0].weight;
+    const last = sparklineData[sparklineData.length - 1].weight;
+    const trend = last - first;
+    
+    if (config?.goal === 'CUT') {
+      return trend <= 0 ? 'hsl(var(--success))' : 'hsl(var(--warning))';
+    } else if (config?.goal === 'GANHO') {
+      return trend >= 0 ? 'hsl(var(--success))' : 'hsl(var(--warning))';
+    }
+    return 'hsl(var(--primary))';
+  };
+
+  // Custom tooltip para sparkline
+  const SparklineTooltip = ({ active, payload }: any) => {
+    if (active && payload && payload.length) {
+      const data = payload[0].payload;
+      return (
+        <div className="bg-popover border rounded-md px-2 py-1 text-xs shadow-md">
+          <p className="font-medium">{data.weight.toFixed(1)} kg</p>
+          <p className="text-muted-foreground">
+            {format(new Date(data.date), "dd/MM", { locale: ptBR })}
+          </p>
+        </div>
+      );
+    }
+    return null;
+  };
+
   if (isLoading) {
     return (
       <Card>
@@ -159,6 +198,26 @@ export function QuickWeightCard() {
                 )}
               </div>
             </div>
+
+            {/* Sparkline chart */}
+            {sparklineData.length >= 2 && (
+              <div className="w-24 h-12 sm:w-32">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={sparklineData}>
+                    <YAxis domain={['dataMin - 0.5', 'dataMax + 0.5']} hide />
+                    <Tooltip content={<SparklineTooltip />} />
+                    <Line
+                      type="monotone"
+                      dataKey="weight"
+                      stroke={getSparklineColor()}
+                      strokeWidth={2}
+                      dot={false}
+                      activeDot={{ r: 3, strokeWidth: 0 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
 
             {/* Input section */}
             <div className="flex items-center gap-2">
