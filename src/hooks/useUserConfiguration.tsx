@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { toast } from 'sonner';
+import { syncQueue } from '@/lib/syncQueue';
 
 export type Phase = 'CUT' | 'MANTER' | 'GANHO';
 
@@ -260,7 +261,7 @@ export function useUserConfiguration() {
     }
   };
 
-  // Debounced update for sliders - silently saves without toast
+  // Debounced update for sliders - uses sync queue for offline support
   const updateConfigDebounced = useCallback((updates: Partial<UserConfiguration>) => {
     if (!user || !config) return;
 
@@ -287,26 +288,18 @@ export function useUserConfiguration() {
       setIsSyncing(true);
       setPendingCount(0);
       
-      try {
-        const { error } = await supabase
-          .from('user_configurations')
-          .update(updatesToSave)
-          .eq('user_id', user.id);
-
-        if (error) {
-          console.error('Error saving config:', error);
-          setLastSaveStatus('error');
-          // Revert on error by refetching
-          fetchConfig();
-        } else {
-          setLastSaveStatus('success');
-        }
-      } catch (err) {
-        console.error('Error saving config:', err);
-        setLastSaveStatus('error');
-      } finally {
-        setIsSyncing(false);
-      }
+      // Enqueue for sync with offline support
+      syncQueue.enqueue({
+        type: 'update',
+        table: 'user_configurations',
+        data: updatesToSave,
+        filter: { user_id: user.id },
+        maxRetries: 5,
+      });
+      
+      // Optimistically set success (sync queue handles retries)
+      setLastSaveStatus('success');
+      setIsSyncing(false);
     }, 500);
   }, [user, config]);
 
