@@ -44,6 +44,31 @@ export function useGoalAlerts() {
     },
   });
 
+  // Fetch first body evolution data for initial body fat tracking
+  const { data: firstEvolution } = useQuery({
+    queryKey: ['first-body-evolution'],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return null;
+
+      const { data, error } = await supabase
+        .from('body_evolution')
+        .select('weight, body_fat_percentage, date')
+        .eq('user_id', user.id)
+        .not('body_fat_percentage', 'is', null)
+        .order('date', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) {
+        console.error('Error fetching first evolution:', error);
+        return null;
+      }
+
+      return data;
+    },
+  });
+
   // Fetch monthly reports to check for pending report
   const { data: monthlyReports } = useQuery({
     queryKey: ['monthly-reports-check'],
@@ -173,32 +198,54 @@ export function useGoalAlerts() {
     // Body fat goal alerts
     if (targetBodyFat && latestEvolution?.body_fat_percentage) {
       const currentBodyFat = latestEvolution.body_fat_percentage;
-      const bodyFatDiff = currentBodyFat - targetBodyFat;
+      const initialBodyFat = firstEvolution?.body_fat_percentage ?? currentBodyFat;
       
-      if (bodyFatDiff > 0) {
-        const progress = Math.min(100, Math.max(0, ((bodyFatDiff) / (currentBodyFat - targetBodyFat + bodyFatDiff)) * 100));
+      const bodyFatDiff = currentBodyFat - targetBodyFat;
+      const initialDiff = initialBodyFat - targetBodyFat;
+      
+      // Meta alcançada se gordura atual <= meta
+      const isGoalAchieved = currentBodyFat <= targetBodyFat;
+      
+      // Calcular progresso real baseado no valor inicial
+      const progress = isGoalAchieved
+        ? 100
+        : initialDiff > 0
+          ? Math.min(99, Math.max(0, ((initialDiff - bodyFatDiff) / initialDiff) * 100))
+          : initialDiff === 0
+            ? 100  // Já estava na meta inicialmente
+            : 0;   // Edge case: começou abaixo da meta
 
-        if (bodyFatDiff <= 0.5) {
-          alertList.push({
-            id: 'body_fat_reached',
-            type: 'body_fat_reached',
-            title: '🏆 Meta de Gordura Corporal Alcançada!',
-            message: `Parabéns! Você atingiu sua meta de ${targetBodyFat}% de gordura corporal!`,
-            progress: 100,
-            remaining: 0,
-            icon: '🏆',
-          });
-        } else if (bodyFatDiff <= 2) {
-          alertList.push({
-            id: 'body_fat_close',
-            type: 'body_fat_close',
-            title: '🔥 Meta de gordura próxima!',
-            message: `Faltam apenas ${bodyFatDiff.toFixed(1)}% para atingir sua meta de ${targetBodyFat}%!`,
-            progress,
-            remaining: bodyFatDiff,
-            icon: '🔥',
-          });
-        }
+      if (isGoalAchieved || bodyFatDiff <= 0.5) {
+        alertList.push({
+          id: 'body_fat_reached',
+          type: 'body_fat_reached',
+          title: '🏆 Meta de Gordura Corporal Alcançada!',
+          message: `Parabéns! Você atingiu sua meta de ${targetBodyFat}% de gordura corporal!`,
+          progress: 100,
+          remaining: 0,
+          icon: '🏆',
+        });
+      } else if (bodyFatDiff <= 2) {
+        alertList.push({
+          id: 'body_fat_close',
+          type: 'body_fat_close',
+          title: '🔥 Meta de gordura próxima!',
+          message: `Faltam apenas ${bodyFatDiff.toFixed(1)}% para atingir sua meta de ${targetBodyFat}%!`,
+          progress,
+          remaining: bodyFatDiff,
+          icon: '🔥',
+        });
+      } else if (progress >= 50) {
+        // Alerta de progresso significativo
+        alertList.push({
+          id: 'body_fat_progress',
+          type: 'body_fat_close',
+          title: '💪 Bom progresso de gordura!',
+          message: `Você já reduziu ${(initialBodyFat - currentBodyFat).toFixed(1)}%. Faltam ${bodyFatDiff.toFixed(1)}%!`,
+          progress,
+          remaining: bodyFatDiff,
+          icon: '💪',
+        });
       }
     }
 
@@ -238,7 +285,7 @@ export function useGoalAlerts() {
     }
 
     return alertList;
-  }, [config, latestEvolution, monthlyReports]);
+  }, [config, latestEvolution, firstEvolution, monthlyReports]);
 
   return {
     alerts,
