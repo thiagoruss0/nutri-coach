@@ -1,8 +1,5 @@
-import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { AppHeader } from '@/components/AppHeader';
-import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TrendingUp, Plus, Scale, Percent, Activity, ArrowRight, FileText } from 'lucide-react';
-import { formatPtBR, formatDateShort, formatISODate } from '@/utils/dateUtils';
+import { formatPtBR, formatDateShort } from '@/utils/dateUtils';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { GoalsPanel } from '@/components/GoalsPanel';
 import { TDEECalculator } from '@/components/TDEECalculator';
@@ -20,109 +17,24 @@ import { WeightTrendChart } from '@/components/WeightTrendChart';
 import { WeightProjectionChart } from '@/components/WeightProjectionChart';
 import { CheckinHistoryCard } from '@/components/CheckinHistoryCard';
 import { MonthlyReportsSection } from '@/components/MonthlyReportsSection';
-import { useUserConfiguration } from '@/hooks/useUserConfiguration';
-import { toast } from 'sonner';
-
-interface BodyEvolution {
-  id: string;
-  date: string;
-  weight: number;
-  body_fat_percentage: number | null;
-  muscle_mass: number | null;
-  notes: string | null;
-  report_source: string | null;
-  inbody_score: number | null;
-  skeletal_muscle_mass: number | null;
-  body_water: number | null;
-  protein_mass: number | null;
-  mineral_mass: number | null;
-  bmi: number | null;
-  bmr: number | null;
-  visceral_fat_level: number | null;
-  report_file_path: string | null;
-}
+import { useBodyEvolution } from '@/hooks/useBodyEvolution';
 
 export default function Evolution() {
-  const { user } = useAuth();
-  const { config, syncCurrentWeight } = useUserConfiguration();
-  const [records, setRecords] = useState<BodyEvolution[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [dialogOpen, setDialogOpen] = useState(false);
-
-  // Form states for manual entry
-  const [date, setDate] = useState(formatISODate(new Date()));
-  const [weight, setWeight] = useState('');
-  const [bodyFat, setBodyFat] = useState('');
-  const [muscleMass, setMuscleMass] = useState('');
-  const [notes, setNotes] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (user) fetchRecords();
-  }, [user]);
-
-  const fetchRecords = async () => {
-    if (!user) return;
-    
-    const { data, error } = await supabase
-      .from('body_evolution')
-      .select('*')
-      .eq('user_id', user.id)
-      .order('date', { ascending: true });
-
-    if (!error && data) {
-      setRecords(data as BodyEvolution[]);
-    }
-    setLoading(false);
-  };
-
-  const handleManualSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-
-    setSaving(true);
-    const weightValue = parseFloat(weight);
-    
-    const { error } = await supabase
-      .from('body_evolution')
-      .upsert({
-        user_id: user.id,
-        date,
-        weight: weightValue,
-        body_fat_percentage: bodyFat ? parseFloat(bodyFat) : null,
-        muscle_mass: muscleMass ? parseFloat(muscleMass) : null,
-        notes: notes || null,
-      }, { onConflict: 'user_id,date' });
-
-    if (!error) {
-      await fetchRecords();
-      
-      // Sync current weight in config
-      await syncCurrentWeight(weightValue, date, 'evolution');
-      
-      closeDialog();
-      toast.success('Registro salvo com sucesso!');
-    } else {
-      toast.error('Erro ao salvar registro');
-    }
-    setSaving(false);
-  };
-
-  const closeDialog = () => {
-    setDialogOpen(false);
-    setWeight('');
-    setBodyFat('');
-    setMuscleMass('');
-    setNotes('');
-    setDate(formatISODate(new Date()));
-  };
-
-  const chartData = records.map(r => ({
-    date: formatDateShort(r.date),
-    Peso: r.weight,
-    'Gordura (%)': r.body_fat_percentage,
-    'Massa Magra': r.muscle_mass || r.skeletal_muscle_mass,
-  }));
+  const {
+    records,
+    loading,
+    config,
+    latestRecord,
+    weightChange,
+    chartData,
+    dialogOpen,
+    openDialog,
+    closeDialog,
+    formData,
+    updateField,
+    saving,
+    handleSubmit,
+  } = useBodyEvolution();
 
   if (loading) {
     return (
@@ -136,12 +48,10 @@ export default function Evolution() {
     );
   }
 
-  const latestRecord = records[records.length - 1];
-  const previousRecord = records[records.length - 2];
-
-  const weightChange = latestRecord && previousRecord 
-    ? latestRecord.weight - previousRecord.weight 
-    : null;
+  const formattedChartData = chartData.map(r => ({
+    ...r,
+    date: formatDateShort(r.date),
+  }));
 
   return (
     <div className="min-h-screen bg-background">
@@ -158,7 +68,7 @@ export default function Evolution() {
 
           <Dialog open={dialogOpen} onOpenChange={(open) => {
             if (!open) closeDialog();
-            else setDialogOpen(true);
+            else openDialog();
           }}>
             <DialogTrigger asChild>
               <Button className="gradient-primary glow-primary">
@@ -171,14 +81,14 @@ export default function Evolution() {
                 <DialogTitle className="font-display text-2xl">Registrar Peso</DialogTitle>
               </DialogHeader>
 
-              <form onSubmit={handleManualSubmit} className="space-y-4 mt-4">
+              <form onSubmit={handleSubmit} className="space-y-4 mt-4">
                 <div className="space-y-2">
                   <Label htmlFor="evo-date">Data</Label>
                   <Input
                     id="evo-date"
                     type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
+                    value={formData.date}
+                    onChange={(e) => updateField('date', e.target.value)}
                     required
                   />
                 </div>
@@ -189,8 +99,8 @@ export default function Evolution() {
                       id="evo-weight"
                       type="number"
                       step="0.1"
-                      value={weight}
-                      onChange={(e) => setWeight(e.target.value)}
+                      value={formData.weight}
+                      onChange={(e) => updateField('weight', e.target.value)}
                       required
                     />
                   </div>
@@ -200,8 +110,8 @@ export default function Evolution() {
                       id="evo-fat"
                       type="number"
                       step="0.1"
-                      value={bodyFat}
-                      onChange={(e) => setBodyFat(e.target.value)}
+                      value={formData.bodyFat}
+                      onChange={(e) => updateField('bodyFat', e.target.value)}
                     />
                   </div>
                 </div>
@@ -211,16 +121,16 @@ export default function Evolution() {
                     id="evo-muscle"
                     type="number"
                     step="0.1"
-                    value={muscleMass}
-                    onChange={(e) => setMuscleMass(e.target.value)}
+                    value={formData.muscleMass}
+                    onChange={(e) => updateField('muscleMass', e.target.value)}
                   />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="evo-notes">Observações</Label>
                   <Input
                     id="evo-notes"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
+                    value={formData.notes}
+                    onChange={(e) => updateField('notes', e.target.value)}
                     placeholder="Ex: pós-refeição, jejum, etc."
                   />
                 </div>
@@ -346,7 +256,7 @@ export default function Evolution() {
             <CardContent>
               <div className="h-80">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={chartData}>
+                  <LineChart data={formattedChartData}>
                     <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
                     <XAxis dataKey="date" fontSize={12} />
                     <YAxis fontSize={12} />
