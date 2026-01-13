@@ -439,7 +439,7 @@ export function useUserConfiguration() {
     });
   };
 
-  // Sync current weight from body_evolution
+  // Sync current weight from body_evolution - atomic update to prevent race conditions
   const syncCurrentWeight = async (
     newWeight: number, 
     recordDate: string,
@@ -447,31 +447,52 @@ export function useUserConfiguration() {
   ) => {
     if (!user || !config) return;
     
-    // Get the latest record to ensure we're syncing with the most recent
-    const { data: latestRecord } = await supabase
-      .from('body_evolution')
-      .select('weight, date')
-      .eq('user_id', user.id)
-      .order('date', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    // Convert recordDate to timestamp for precise comparison
+    const recordTimestamp = new Date(recordDate).toISOString();
+    const previousWeight = config.current_weight;
     
-    // Only update if this record is the latest (or equal date)
-    if (latestRecord && latestRecord.date <= recordDate) {
-      if (config.current_weight !== newWeight) {
-        const previousWeight = config.current_weight;
-        await updateConfig({ 
+    // Skip if weight hasn't changed
+    if (previousWeight === newWeight) return;
+    
+    try {
+      // Atomic update with timestamp condition - prevents race conditions
+      // Only updates if: weight_synced_at is NULL OR recordTimestamp is newer
+      const { data, error } = await supabase
+        .from('user_configurations')
+        .update({
           current_weight: newWeight,
           weight_source: source,
-          weight_synced_at: new Date().toISOString()
-        });
-        
-        // Show toast notification
-        const sourceLabel = source === 'evolution' ? 'Evolução' : 'Bioimpedância';
-        toast.success(`Peso atualizado de ${sourceLabel}`, {
-          description: `${previousWeight} kg → ${newWeight} kg`,
-        });
+          weight_synced_at: recordTimestamp,
+        })
+        .eq('user_id', user.id)
+        .or(`weight_synced_at.is.null,weight_synced_at.lt.${recordTimestamp}`)
+        .select()
+        .maybeSingle();
+
+      if (error) {
+        console.error('[syncCurrentWeight] Error:', error);
+        throw error;
       }
+
+      // If no rows were updated, a more recent record already exists
+      if (!data) {
+        console.log('[syncCurrentWeight] Skipped: more recent weight already synced');
+        return;
+      }
+
+      // Update local state with the confirmed data
+      setConfig(data as UserConfiguration);
+      
+      // Show toast notification
+      const sourceLabel = source === 'evolution' ? 'Evolução' : 'Bioimpedância';
+      toast.success(`Peso atualizado de ${sourceLabel}`, {
+        description: `${previousWeight} kg → ${newWeight} kg`,
+      });
+    } catch (err: any) {
+      console.error('[syncCurrentWeight] Failed:', err);
+      toast.error('Erro ao sincronizar peso', {
+        description: 'Tente novamente mais tarde',
+      });
     }
   };
 
