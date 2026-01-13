@@ -4,6 +4,9 @@ import { useAuth } from './useAuth';
 import { toast } from 'sonner';
 import { syncQueue } from '@/lib/syncQueue';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('UserConfig');
 
 export type Phase = 'CUT' | 'MANTER' | 'GANHO';
 
@@ -234,7 +237,7 @@ export function useUserConfiguration() {
         setConfig(newConfig as UserConfiguration);
       }
     } catch (err: unknown) {
-      console.error('Error fetching config:', err);
+      log.error('Error fetching config:', err);
       setError(getErrorMessage(err));
       // DO NOT clear config here - keep previous data if available
     } finally {
@@ -527,13 +530,13 @@ export function useUserConfiguration() {
         .maybeSingle();
 
       if (error) {
-        console.error('[syncCurrentWeight] Error:', error);
+        log.error('syncCurrentWeight error:', error);
         throw error;
       }
 
       // If no rows were updated, a more recent record already exists
       if (!data) {
-        console.log('[syncCurrentWeight] Skipped: more recent weight already synced');
+        log.log('syncCurrentWeight skipped: more recent weight already synced');
         return;
       }
 
@@ -546,7 +549,7 @@ export function useUserConfiguration() {
         description: `${previousWeight} kg → ${newWeight} kg`,
       });
     } catch (err: unknown) {
-      console.error('[syncCurrentWeight] Failed:', err);
+      log.error('syncCurrentWeight failed:', err);
       toast.error('Erro ao sincronizar peso', {
         description: 'Tente novamente mais tarde',
       });

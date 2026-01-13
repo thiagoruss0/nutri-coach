@@ -3,6 +3,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { getErrorMessage, isNetworkError } from '@/lib/errorUtils';
 import { toast } from 'sonner';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('Foods');
 
 // Retry configuration for network resilience
 const MAX_RETRIES = 3;
@@ -93,16 +96,16 @@ export function useFoods() {
 
       // Only update state if this is still the latest request
       if (currentRequestId !== requestIdRef.current) {
-        console.log(`Ignoring stale search response for "${query}"`);
+        log.log(`Ignoring stale search response for "${query}"`);
         return [];
       }
 
       if (searchError) {
-        console.error('Food search error:', searchError);
+        log.error('Search error:', searchError);
         throw searchError;
       }
 
-      console.log(`Food search for "${query}": ${data?.length || 0} results`);
+      log.log(`Search for "${query}": ${data?.length || 0} results`);
       const results = (data || []) as Food[];
       setFoods(results);
       return results;
@@ -110,14 +113,14 @@ export function useFoods() {
       // Retry with exponential backoff on network errors
       if (retryCount < MAX_RETRIES && isNetworkError(err)) {
         const delay = RETRY_DELAYS[retryCount] || RETRY_DELAYS[RETRY_DELAYS.length - 1];
-        console.log(`Network error, retrying search in ${delay}ms (attempt ${retryCount + 1}/${MAX_RETRIES})...`);
+        log.log(`Network error, retrying search in ${delay}ms (attempt ${retryCount + 1}/${MAX_RETRIES})...`);
         await new Promise(r => setTimeout(r, delay));
         return searchFoods(query, retryCount + 1);
       }
       
       // Only update error state if this is still the latest request
       if (currentRequestId === requestIdRef.current) {
-        console.error('Food search failed after retries:', err);
+        log.error('Search failed after retries:', err);
         const message = getErrorMessage(err);
         setError(message);
         

@@ -6,6 +6,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { validateExtractedData, type ExtractedData, type ValidationResult } from '@/utils/bodyReportValidation';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('BodyReportUpload');
 
 interface BodyReportUploadProps {
   onDataExtracted: (data: ExtractedData, filePath: string, validationWarnings?: string[]) => void;
@@ -96,7 +99,7 @@ export function BodyReportUpload({ onDataExtracted, onCancel }: BodyReportUpload
         return { data: validation.correctedData, validation };
       } catch (error) {
         lastError = error instanceof Error ? error : new Error('Erro desconhecido');
-        console.error(`Attempt ${attempt + 1} failed:`, lastError.message);
+        log.error(`Attempt ${attempt + 1} failed:`, lastError.message);
         
         if (attempt === MAX_RETRIES) {
           throw lastError;
@@ -144,7 +147,7 @@ export function BodyReportUpload({ onDataExtracted, onCancel }: BodyReportUpload
       // Pass extracted data and warnings to parent
       onDataExtracted(extractedData, fileName, validation.warnings);
     } catch (error) {
-      console.error('Error:', error);
+      log.error('Error processing report:', error);
       setStatus('error');
       setErrorMessage(error instanceof Error ? error.message : 'Erro desconhecido');
       toast.error(error instanceof Error ? error.message : 'Erro ao processar relatório');

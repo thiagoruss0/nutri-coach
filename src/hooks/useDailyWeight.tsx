@@ -4,6 +4,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserConfiguration } from '@/hooks/useUserConfiguration';
 import { toast } from 'sonner';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('DailyWeight');
 
 interface WeightRecord {
   weight: number;
@@ -135,7 +138,7 @@ export function useDailyWeight(): UseDailyWeightReturn {
       toast.success('Peso registrado com sucesso!');
     },
     onError: (error) => {
-      console.error('Erro ao salvar peso:', error);
+      log.error('Error saving weight:', error);
       toast.error('Erro ao salvar peso');
     },
   });

@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import html2pdf from 'html2pdf.js';
 import { toast } from '@/hooks/use-toast';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('PDFExport');
 
 interface PDFExportOptions {
   filename?: string;
@@ -55,7 +58,7 @@ export function usePDFExport() {
         description: "O relatório foi baixado com sucesso.",
       });
     } catch (error) {
-      console.error('Erro ao exportar PDF:', error);
+      log.error('Error exporting PDF:', error);
       toast({
         title: "Erro na exportação",
         description: "Não foi possível gerar o PDF. Tente novamente.",
