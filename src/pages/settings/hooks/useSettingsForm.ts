@@ -1,8 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Phase, PHASE_PRESETS, UserConfiguration } from '@/hooks/useUserConfiguration';
 import { SettingsFormState, SettingsFormActions } from '../types';
+import { settingsFormSchema, SettingsFormValues, defaultFormValues } from '../schema';
 
 interface UseSettingsFormProps {
   config: UserConfiguration | null;
@@ -10,99 +13,124 @@ interface UseSettingsFormProps {
   applyPhasePreset: (phase: Phase) => Promise<void>;
 }
 
+function configToFormValues(config: UserConfiguration): SettingsFormValues {
+  const displayDeficit = config.deficit_percentage < 0 
+    ? Math.abs(config.deficit_percentage * 100) 
+    : config.deficit_percentage * 100;
+
+  return {
+    weight: config.current_weight.toString(),
+    goal: config.goal,
+    proteinPerKg: config.protein_per_kg.toString(),
+    carbsPerKg: config.carbs_per_kg.toString(),
+    fatPerKg: config.fat_per_kg.toString(),
+    trainingDays: config.training_days || [1, 3, 5],
+    supperEnabled: config.supper_enabled || false,
+    targetWeight: config.target_weight?.toString() || '',
+    targetBodyFat: config.target_body_fat?.toString() || '',
+    goalDeadline: config.goal_deadline || '',
+    autoAdjustDeficit: config.auto_adjust_deficit || false,
+    deficitSliderValue: displayDeficit,
+    thresholdCarbsLow: config.threshold_carbs_low?.toString() || '0.90',
+    thresholdProteinLow: config.threshold_protein_low?.toString() || '0.95',
+    thresholdCaloriesLow: config.threshold_calories_low?.toString() || '0.90',
+    thresholdCaloriesHigh: config.threshold_calories_high?.toString() || '1.10',
+  };
+}
+
 export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseSettingsFormProps) {
   const navigate = useNavigate();
+  const configIdRef = useRef<string | null>(null);
   
-  // Form state
-  const [weight, setWeight] = useState('');
-  const [goal, setGoal] = useState<Phase>('CUT');
-  const [proteinPerKg, setProteinPerKg] = useState('');
-  const [carbsPerKg, setCarbsPerKg] = useState('');
-  const [fatPerKg, setFatPerKg] = useState('');
-  const [trainingDays, setTrainingDays] = useState<number[]>([1, 3, 5]);
-  const [supperEnabled, setSupperEnabled] = useState(false);
+  // React Hook Form setup
+  const form = useForm<SettingsFormValues>({
+    resolver: zodResolver(settingsFormSchema),
+    defaultValues: defaultFormValues,
+    mode: 'onChange',
+  });
+
+  const { watch, setValue, reset, getValues } = form;
   
-  // Goals
-  const [targetWeight, setTargetWeight] = useState('');
-  const [targetBodyFat, setTargetBodyFat] = useState('');
-  const [goalDeadline, setGoalDeadline] = useState('');
-  const [autoAdjustDeficit, setAutoAdjustDeficit] = useState(false);
-  const [deficitSliderValue, setDeficitSliderValue] = useState(20);
-  
-  // Thresholds
-  const [thresholdCarbsLow, setThresholdCarbsLow] = useState('0.90');
-  const [thresholdProteinLow, setThresholdProteinLow] = useState('0.95');
-  const [thresholdCaloriesLow, setThresholdCaloriesLow] = useState('0.90');
-  const [thresholdCaloriesHigh, setThresholdCaloriesHigh] = useState('1.10');
-  
-  // UI states
+  // UI states (not part of form data)
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [resettingOnboarding, setResettingOnboarding] = useState(false);
 
-  // Initialize from config
+  // Sync form with config when config changes
   useEffect(() => {
-    if (config) {
-      setWeight(config.current_weight.toString());
-      setGoal(config.goal);
-      setProteinPerKg(config.protein_per_kg.toString());
-      setCarbsPerKg(config.carbs_per_kg.toString());
-      setFatPerKg(config.fat_per_kg.toString());
-      setTrainingDays(config.training_days || [1, 3, 5]);
-      setSupperEnabled(config.supper_enabled || false);
-      setThresholdCarbsLow(config.threshold_carbs_low?.toString() || '0.90');
-      setThresholdProteinLow(config.threshold_protein_low?.toString() || '0.95');
-      setThresholdCaloriesLow(config.threshold_calories_low?.toString() || '0.90');
-      setThresholdCaloriesHigh(config.threshold_calories_high?.toString() || '1.10');
-      setTargetWeight(config.target_weight?.toString() || '');
-      setTargetBodyFat(config.target_body_fat?.toString() || '');
-      setGoalDeadline(config.goal_deadline || '');
-      setAutoAdjustDeficit(config.auto_adjust_deficit || false);
-      
-      const displayDeficit = config.deficit_percentage < 0 
-        ? Math.abs(config.deficit_percentage * 100) 
-        : config.deficit_percentage * 100;
-      setDeficitSliderValue(displayDeficit);
+    if (config && config.id !== configIdRef.current) {
+      configIdRef.current = config.id;
+      reset(configToFormValues(config));
     }
-  }, [config]);
+  }, [config, reset]);
 
-  const handlePhaseChange = useCallback(async (newPhase: Phase) => {
-    setGoal(newPhase);
+  // Watch all form values for the state object
+  const formValues = watch();
+
+  // Actions that wrap setValue for compatibility
+  const setWeight = useCallback((value: string) => setValue('weight', value), [setValue]);
+  const setGoal = useCallback((value: Phase) => setValue('goal', value), [setValue]);
+  const setProteinPerKg = useCallback((value: string) => setValue('proteinPerKg', value), [setValue]);
+  const setCarbsPerKg = useCallback((value: string) => setValue('carbsPerKg', value), [setValue]);
+  const setFatPerKg = useCallback((value: string) => setValue('fatPerKg', value), [setValue]);
+  const setSupperEnabled = useCallback((value: boolean) => setValue('supperEnabled', value), [setValue]);
+  const setTargetWeight = useCallback((value: string) => setValue('targetWeight', value), [setValue]);
+  const setTargetBodyFat = useCallback((value: string) => setValue('targetBodyFat', value), [setValue]);
+  const setGoalDeadline = useCallback((value: string) => setValue('goalDeadline', value), [setValue]);
+  const setAutoAdjustDeficit = useCallback((value: boolean) => setValue('autoAdjustDeficit', value), [setValue]);
+  const setDeficitSliderValue = useCallback((value: number) => setValue('deficitSliderValue', value), [setValue]);
+  const setThresholdCarbsLow = useCallback((value: string) => setValue('thresholdCarbsLow', value), [setValue]);
+  const setThresholdProteinLow = useCallback((value: string) => setValue('thresholdProteinLow', value), [setValue]);
+  const setThresholdCaloriesLow = useCallback((value: string) => setValue('thresholdCaloriesLow', value), [setValue]);
+  const setThresholdCaloriesHigh = useCallback((value: string) => setValue('thresholdCaloriesHigh', value), [setValue]);
+  
+  // Training days requires special handling for the dispatch pattern
+  const setTrainingDays = useCallback((valueOrUpdater: number[] | ((prev: number[]) => number[])) => {
+    const currentDays = getValues('trainingDays');
+    const newDays = typeof valueOrUpdater === 'function' 
+      ? valueOrUpdater(currentDays)
+      : valueOrUpdater;
+    setValue('trainingDays', newDays);
+  }, [setValue, getValues]);
+
+  const handlePhaseChange = useCallback((newPhase: Phase) => {
+    setValue('goal', newPhase);
     const preset = PHASE_PRESETS[newPhase];
-    setProteinPerKg(preset.protein_per_kg.toString());
-    setCarbsPerKg(preset.carbs_per_kg.toString());
-    setFatPerKg(preset.fat_per_kg.toString());
-  }, []);
+    setValue('proteinPerKg', preset.protein_per_kg.toString());
+    setValue('carbsPerKg', preset.carbs_per_kg.toString());
+    setValue('fatPerKg', preset.fat_per_kg.toString());
+  }, [setValue]);
 
   const toggleTrainingDay = useCallback((day: number) => {
-    setTrainingDays(prev => 
-      prev.includes(day) 
-        ? prev.filter(d => d !== day) 
-        : [...prev, day].sort()
-    );
-  }, []);
+    const currentDays = getValues('trainingDays');
+    const newDays = currentDays.includes(day)
+      ? currentDays.filter(d => d !== day)
+      : [...currentDays, day].sort();
+    setValue('trainingDays', newDays);
+  }, [setValue, getValues]);
 
   const handleSave = useCallback(async () => {
+    const values = getValues();
     setSaving(true);
     
-    const weightChanged = parseFloat(weight) !== config?.current_weight;
+    const weightChanged = parseFloat(values.weight) !== config?.current_weight;
     
     const result = await updateConfig({
-      current_weight: parseFloat(weight) || 70,
-      goal,
-      protein_per_kg: parseFloat(proteinPerKg) || 2.0,
-      carbs_per_kg: parseFloat(carbsPerKg) || 3.0,
-      fat_per_kg: parseFloat(fatPerKg) || 0.8,
-      training_days: trainingDays,
-      supper_enabled: supperEnabled,
-      threshold_carbs_low: parseFloat(thresholdCarbsLow) || 0.90,
-      threshold_protein_low: parseFloat(thresholdProteinLow) || 0.95,
-      threshold_calories_low: parseFloat(thresholdCaloriesLow) || 0.90,
-      threshold_calories_high: parseFloat(thresholdCaloriesHigh) || 1.10,
-      target_weight: targetWeight ? parseFloat(targetWeight) : null,
-      target_body_fat: targetBodyFat ? parseFloat(targetBodyFat) : null,
-      goal_deadline: goalDeadline || null,
-      auto_adjust_deficit: autoAdjustDeficit,
+      current_weight: parseFloat(values.weight) || 70,
+      goal: values.goal,
+      protein_per_kg: parseFloat(values.proteinPerKg) || 2.0,
+      carbs_per_kg: parseFloat(values.carbsPerKg) || 3.0,
+      fat_per_kg: parseFloat(values.fatPerKg) || 0.8,
+      training_days: values.trainingDays,
+      supper_enabled: values.supperEnabled,
+      threshold_carbs_low: parseFloat(values.thresholdCarbsLow) || 0.90,
+      threshold_protein_low: parseFloat(values.thresholdProteinLow) || 0.95,
+      threshold_calories_low: parseFloat(values.thresholdCaloriesLow) || 0.90,
+      threshold_calories_high: parseFloat(values.thresholdCaloriesHigh) || 1.10,
+      target_weight: values.targetWeight ? parseFloat(values.targetWeight) : null,
+      target_body_fat: values.targetBodyFat ? parseFloat(values.targetBodyFat) : null,
+      goal_deadline: values.goalDeadline || null,
+      auto_adjust_deficit: values.autoAdjustDeficit,
       ...(weightChanged && {
         weight_source: 'manual' as const,
         weight_synced_at: null
@@ -118,12 +146,7 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
     } else {
       toast.error(`Erro ao salvar: ${result.error || 'Tente novamente'}`);
     }
-  }, [
-    config, updateConfig, weight, goal, proteinPerKg, carbsPerKg, fatPerKg,
-    trainingDays, supperEnabled, thresholdCarbsLow, thresholdProteinLow,
-    thresholdCaloriesLow, thresholdCaloriesHigh, targetWeight, targetBodyFat,
-    goalDeadline, autoAdjustDeficit
-  ]);
+  }, [config, updateConfig, getValues]);
 
   const handleRestartOnboarding = useCallback(async () => {
     setResettingOnboarding(true);
@@ -138,23 +161,24 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
     }
   }, [updateConfig, navigate]);
 
+  // Build state object from form values + UI state
   const state: SettingsFormState = {
-    weight,
-    goal,
-    proteinPerKg,
-    carbsPerKg,
-    fatPerKg,
-    trainingDays,
-    supperEnabled,
-    targetWeight,
-    targetBodyFat,
-    goalDeadline,
-    autoAdjustDeficit,
-    deficitSliderValue,
-    thresholdCarbsLow,
-    thresholdProteinLow,
-    thresholdCaloriesLow,
-    thresholdCaloriesHigh,
+    weight: formValues.weight,
+    goal: formValues.goal,
+    proteinPerKg: formValues.proteinPerKg,
+    carbsPerKg: formValues.carbsPerKg,
+    fatPerKg: formValues.fatPerKg,
+    trainingDays: formValues.trainingDays,
+    supperEnabled: formValues.supperEnabled,
+    targetWeight: formValues.targetWeight,
+    targetBodyFat: formValues.targetBodyFat,
+    goalDeadline: formValues.goalDeadline,
+    autoAdjustDeficit: formValues.autoAdjustDeficit,
+    deficitSliderValue: formValues.deficitSliderValue,
+    thresholdCarbsLow: formValues.thresholdCarbsLow,
+    thresholdProteinLow: formValues.thresholdProteinLow,
+    thresholdCaloriesLow: formValues.thresholdCaloriesLow,
+    thresholdCaloriesHigh: formValues.thresholdCaloriesHigh,
     saving,
     saved,
     resettingOnboarding,
@@ -183,5 +207,5 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
     handleRestartOnboarding,
   };
 
-  return { state, actions };
+  return { state, actions, form };
 }
