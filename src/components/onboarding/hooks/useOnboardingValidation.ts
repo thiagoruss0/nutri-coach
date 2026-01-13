@@ -103,9 +103,10 @@ export function useOnboardingValidation({
     const deadline = new Date(goalDeadline);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    deadline.setHours(0, 0, 0, 0);
     
-    if (deadline < today) {
-      setErrors(prev => ({ ...prev, goalDeadline: 'A data limite deve ser no futuro' }));
+    if (deadline <= today) {
+      setErrors(prev => ({ ...prev, goalDeadline: 'A data da meta deve ser no futuro' }));
       return false;
     }
     
