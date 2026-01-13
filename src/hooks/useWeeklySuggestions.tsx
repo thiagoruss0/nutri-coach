@@ -313,8 +313,8 @@ export function useWeeklySuggestions() {
         });
       }
 
-      // Body fat increase check (4 weeks)
-      if (bodyFatChange !== null && bodyFatChange >= 1) {
+      // Body fat increase check (4 weeks) - threshold 1.5% para evitar falsos positivos da margem de erro de bioimpedância
+      if (bodyFatChange !== null && bodyFatChange >= 1.5) {
         suggestionList.push({
           id: 'ganho_bf_increase',
           type: 'decrease',
