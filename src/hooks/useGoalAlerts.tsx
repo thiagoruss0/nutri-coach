@@ -200,22 +200,19 @@ export function useGoalAlerts() {
       const currentBodyFat = latestEvolution.body_fat_percentage;
       const initialBodyFat = firstEvolution?.body_fat_percentage ?? currentBodyFat;
       
-      const bodyFatDiff = currentBodyFat - targetBodyFat;
-      const initialDiff = initialBodyFat - targetBodyFat;
+      // Variáveis com nomes mais semânticos
+      const totalToLose = initialBodyFat - targetBodyFat;
+      const alreadyLost = initialBodyFat - currentBodyFat;
+      const stillToLose = currentBodyFat - targetBodyFat;
       
-      // Meta alcançada se gordura atual <= meta
-      const isGoalAchieved = currentBodyFat <= targetBodyFat;
-      
-      // Calcular progresso real baseado no valor inicial
-      const progress = isGoalAchieved
+      // Proteção contra divisão por zero elegante
+      const progress = currentBodyFat <= targetBodyFat
         ? 100
-        : initialDiff > 0
-          ? Math.min(99, Math.max(0, ((initialDiff - bodyFatDiff) / initialDiff) * 100))
-          : initialDiff === 0
-            ? 100  // Já estava na meta inicialmente
-            : 0;   // Edge case: começou abaixo da meta
+        : totalToLose > 0
+          ? Math.min(99, Math.max(0, (alreadyLost / totalToLose) * 100))
+          : 0;
 
-      if (isGoalAchieved || bodyFatDiff <= 0.5) {
+      if (stillToLose <= 0 || stillToLose <= 0.5) {
         alertList.push({
           id: 'body_fat_reached',
           type: 'body_fat_reached',
@@ -225,25 +222,25 @@ export function useGoalAlerts() {
           remaining: 0,
           icon: '🏆',
         });
-      } else if (bodyFatDiff <= 2) {
+      } else if (stillToLose <= 2) {
         alertList.push({
           id: 'body_fat_close',
           type: 'body_fat_close',
           title: '🔥 Meta de gordura próxima!',
-          message: `Faltam apenas ${bodyFatDiff.toFixed(1)}% para atingir sua meta de ${targetBodyFat}%!`,
+          message: `Faltam apenas ${stillToLose.toFixed(1)}% para atingir sua meta de ${targetBodyFat}%!`,
           progress,
-          remaining: bodyFatDiff,
+          remaining: stillToLose,
           icon: '🔥',
         });
-      } else if (progress >= 50) {
+      } else if (progress >= 50 && alreadyLost > 0) {
         // Alerta de progresso significativo
         alertList.push({
           id: 'body_fat_progress',
           type: 'body_fat_close',
           title: '💪 Bom progresso de gordura!',
-          message: `Você já reduziu ${(initialBodyFat - currentBodyFat).toFixed(1)}%. Faltam ${bodyFatDiff.toFixed(1)}%!`,
+          message: `Você já reduziu ${alreadyLost.toFixed(1)}%. Faltam ${stillToLose.toFixed(1)}%!`,
           progress,
-          remaining: bodyFatDiff,
+          remaining: stillToLose,
           icon: '💪',
         });
       }
