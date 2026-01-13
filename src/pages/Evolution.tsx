@@ -12,8 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TrendingUp, Plus, Scale, Percent, Activity, ArrowRight, FileText } from 'lucide-react';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { formatPtBR, formatDateShort, formatISODate } from '@/utils/dateUtils';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { GoalsPanel } from '@/components/GoalsPanel';
 import { TDEECalculator } from '@/components/TDEECalculator';
@@ -51,7 +50,7 @@ export default function Evolution() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   // Form states for manual entry
-  const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [date, setDate] = useState(formatISODate(new Date()));
   const [weight, setWeight] = useState('');
   const [bodyFat, setBodyFat] = useState('');
   const [muscleMass, setMuscleMass] = useState('');
@@ -115,11 +114,11 @@ export default function Evolution() {
     setBodyFat('');
     setMuscleMass('');
     setNotes('');
-    setDate(format(new Date(), 'yyyy-MM-dd'));
+    setDate(formatISODate(new Date()));
   };
 
   const chartData = records.map(r => ({
-    date: format(new Date(r.date), 'dd/MM', { locale: ptBR }),
+    date: formatDateShort(r.date),
     Peso: r.weight,
     'Gordura (%)': r.body_fat_percentage,
     'Massa Magra': r.muscle_mass || r.skeletal_muscle_mass,
@@ -450,7 +449,7 @@ export default function Evolution() {
                     {[...records].reverse().map((record) => (
                       <tr key={record.id} className="border-b last:border-0">
                         <td className="py-3 px-2 font-medium">
-                          {format(new Date(record.date), "dd/MM/yyyy", { locale: ptBR })}
+                          {formatPtBR(record.date, "dd/MM/yyyy")}
                         </td>
                         <td className="text-right py-3 px-2">{record.weight} kg</td>
                         <td className="text-right py-3 px-2">

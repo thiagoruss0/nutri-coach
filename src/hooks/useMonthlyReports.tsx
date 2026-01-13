@@ -2,8 +2,7 @@ import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
-import { format, subMonths, startOfMonth } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { getLastMonthRange, getMonthRange } from '@/utils/dateUtils';
 import { useToast } from './use-toast';
 
 export interface AIHighlight {
@@ -156,16 +155,14 @@ export function useMonthlyReports() {
   const pendingMonth = useMemo(() => {
     if (!reports) return null;
 
-    const lastMonth = startOfMonth(subMonths(new Date(), 1));
-    const lastMonthStr = format(lastMonth, 'yyyy-MM-dd');
-
-    const hasReport = reports.some(r => r.report_month === lastMonthStr);
+    const lastMonthRange = getLastMonthRange();
+    const hasReport = reports.some(r => r.report_month === lastMonthRange.isoDate);
     
     if (!hasReport) {
       return {
-        date: lastMonth,
-        label: format(lastMonth, "MMMM 'de' yyyy", { locale: ptBR }),
-        month: format(lastMonth, 'yyyy-MM'),
+        date: lastMonthRange.start,
+        label: lastMonthRange.formatted,
+        month: lastMonthRange.isoMonth,
       };
     }
 
@@ -208,18 +205,16 @@ export function useMonthlyReports() {
   // Get available months for report generation
   const availableMonths = useMemo(() => {
     const months = [];
-    const now = new Date();
     
     // Last 12 months (excluding current month)
     for (let i = 1; i <= 12; i++) {
-      const date = startOfMonth(subMonths(now, i));
-      const monthStr = format(date, 'yyyy-MM');
-      const hasReport = reports?.some(r => r.report_month === format(date, 'yyyy-MM-dd'));
+      const monthRange = getMonthRange(i);
+      const hasReport = reports?.some(r => r.report_month === monthRange.isoDate);
       
       months.push({
-        date,
-        month: monthStr,
-        label: format(date, "MMMM 'de' yyyy", { locale: ptBR }),
+        date: monthRange.start,
+        month: monthRange.isoMonth,
+        label: monthRange.formatted,
         hasReport,
       });
     }
