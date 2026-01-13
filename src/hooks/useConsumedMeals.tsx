@@ -46,8 +46,10 @@ export function useConsumedMeals(date: string) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Load from cache first, then fetch
+  // Load from cache first, then fetch with race condition protection
   useEffect(() => {
+    let cancelled = false;
+    
     if (!user) {
       setMeals([]);
       setLoading(false);
@@ -60,7 +62,45 @@ export function useConsumedMeals(date: string) {
       setMeals(cached);
     }
 
-    fetchMeals();
+    const fetchData = async () => {
+      setLoading(true);
+      setError(null);
+      
+      try {
+        const { data, error } = await supabase
+          .from('consumed_meals')
+          .select('*')
+          .eq('user_id', user.id)
+          .eq('date', date);
+
+        if (cancelled) return; // Ignore if cancelled
+        
+        if (error) throw error;
+        
+        const fetchedMeals = (data || []) as ConsumedMeal[];
+        setMeals(fetchedMeals);
+        saveToCache(user.id, date, fetchedMeals);
+      } catch (err: unknown) {
+        if (cancelled) return; // Ignore if cancelled
+        
+        const message = err instanceof Error ? err.message : 'Erro desconhecido';
+        // Only set error if we don't have cached data
+        if (cached.length === 0) {
+          setError(message);
+        }
+        console.error('[useConsumedMeals] Fetch error:', err);
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchData();
+    
+    return () => { 
+      cancelled = true; 
+    };
   }, [user, date]);
 
   const fetchMeals = useCallback(async () => {
@@ -80,16 +120,12 @@ export function useConsumedMeals(date: string) {
       setMeals(fetchedMeals);
       saveToCache(user.id, date, fetchedMeals);
     } catch (err: unknown) {
-      // Only set error if we don't have cached data
       const message = err instanceof Error ? err.message : 'Erro desconhecido';
-      if (meals.length === 0) {
-        setError(message);
-      }
       console.error('[useConsumedMeals] Fetch error:', err);
     } finally {
       setLoading(false);
     }
-  }, [user, date, meals.length]);
+  }, [user, date]);
 
   const upsertMeal = async (mealType: MealType, macros: { protein: number; carbs: number; fat: number; notes?: string }) => {
     if (!user) return;
