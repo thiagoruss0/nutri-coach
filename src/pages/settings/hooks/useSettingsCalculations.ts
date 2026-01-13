@@ -30,8 +30,12 @@ export function useSettingsCalculations({
     const diff = target - current;
     
     if (isNaN(diff)) return null;
-    if (diff <= -1) return 'CUT';
-    if (diff >= 1) return 'GANHO';
+    
+    // Tolerância de 200g - variação normal do corpo
+    const WEIGHT_TOLERANCE = 0.2;
+    
+    if (diff <= -WEIGHT_TOLERANCE) return 'CUT';
+    if (diff >= WEIGHT_TOLERANCE) return 'GANHO';
     return 'MANTER';
   }, [targetWeight, weight]);
 
