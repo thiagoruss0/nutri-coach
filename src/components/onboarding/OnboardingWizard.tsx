@@ -242,6 +242,35 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
                 </div>
                 {state.errors.targetWeight && <div className="flex items-center justify-center gap-1 text-destructive text-sm"><AlertCircle className="w-4 h-4" /><span>{state.errors.targetWeight}</span></div>}
               </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="goalDeadline" className="text-center block flex items-center justify-center gap-2">
+                  <Clock className="w-4 h-4" />
+                  Prazo para atingir a meta (opcional)
+                </Label>
+                <div className="max-w-xs mx-auto">
+                  <Input
+                    id="goalDeadline"
+                    type="date"
+                    value={state.goalDeadline}
+                    min={new Date(Date.now() + 86400000).toISOString().split('T')[0]}
+                    onChange={(e) => {
+                      state.setGoalDeadline(e.target.value);
+                      state.clearError('goalDeadline');
+                    }}
+                    className={cn(
+                      "text-center text-lg h-12",
+                      state.errors.goalDeadline && "border-destructive"
+                    )}
+                  />
+                </div>
+                {state.errors.goalDeadline && (
+                  <div className="flex items-center justify-center gap-1 text-destructive text-sm">
+                    <AlertCircle className="w-4 h-4" />
+                    <span>{state.errors.goalDeadline}</span>
+                  </div>
+                )}
+              </div>
               {calculations.deadlineFeasibility && state.targetWeight && state.goal !== 'MANTER' && (
                 <DeadlineFeasibilityCard feasibility={calculations.deadlineFeasibility} goal={state.goal} />
               )}
