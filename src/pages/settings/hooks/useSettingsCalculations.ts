@@ -1,0 +1,63 @@
+import { useMemo } from 'react';
+import { Phase, UserConfiguration } from '@/hooks/useUserConfiguration';
+import { SettingsComputedValues } from '../types';
+
+interface UseSettingsCalculationsProps {
+  config: UserConfiguration | null;
+  weight: string;
+  proteinPerKg: string;
+  carbsPerKg: string;
+  fatPerKg: string;
+  targetWeight: string;
+  goal: Phase;
+}
+
+export function useSettingsCalculations({
+  config,
+  weight,
+  proteinPerKg,
+  carbsPerKg,
+  fatPerKg,
+  targetWeight,
+  goal,
+}: UseSettingsCalculationsProps): SettingsComputedValues {
+  
+  const suggestedPhase = useMemo((): Phase | null => {
+    if (!targetWeight || !weight) return null;
+    
+    const target = parseFloat(targetWeight);
+    const current = parseFloat(weight);
+    const diff = target - current;
+    
+    if (isNaN(diff)) return null;
+    if (diff < -1) return 'CUT';
+    if (diff > 1) return 'GANHO';
+    return 'MANTER';
+  }, [targetWeight, weight]);
+
+  const calculatedTdeeCarbs = useMemo(() => {
+    if (!config?.use_tdee_based_targets || !config?.tdee) return 0;
+    
+    const w = parseFloat(weight) || config.current_weight;
+    const targetCalories = config.tdee * (1 - (config.deficit_percentage || 0));
+    const protein = w * (parseFloat(proteinPerKg) || config.protein_per_kg);
+    const fat = w * (parseFloat(fatPerKg) || config.fat_per_kg);
+    const carbsCalories = Math.max(0, targetCalories - (protein * 4) - (fat * 9));
+    
+    return carbsCalories / 4;
+  }, [config, weight, proteinPerKg, fatPerKg]);
+
+  const dailyCalories = useMemo(() => {
+    if (!config) return 0;
+    
+    if (config.use_tdee_based_targets && config.tdee) {
+      return config.tdee * (1 - (config.deficit_percentage || 0));
+    }
+    
+    return (parseFloat(weight) * parseFloat(proteinPerKg) * 4) +
+      (parseFloat(weight) * parseFloat(carbsPerKg) * 4) +
+      (parseFloat(weight) * parseFloat(fatPerKg) * 9);
+  }, [config, weight, proteinPerKg, carbsPerKg, fatPerKg]);
+
+  return { suggestedPhase, calculatedTdeeCarbs, dailyCalories };
+}
