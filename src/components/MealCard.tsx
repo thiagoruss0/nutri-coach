@@ -19,6 +19,7 @@ interface MealCardProps {
   consumed?: ConsumedMeal;
   planned: { protein: number; carbs: number; fat: number };
   onSave: (macros: { protein: number; carbs: number; fat: number }) => void;
+  onEnsureMeal: () => Promise<ConsumedMeal | null>;
 }
 
 const mealLabels: Record<MealType, { label: string; icon: React.ElementType }> = {
@@ -30,7 +31,7 @@ const mealLabels: Record<MealType, { label: string; icon: React.ElementType }> =
   supper: { label: 'Ceia', icon: Cookie },
 };
 
-export function MealCard({ mealType, consumed, planned, onSave }: MealCardProps) {
+export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal }: MealCardProps) {
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [foodSearchOpen, setFoodSearchOpen] = useState(false);
   const [protein, setProtein] = useState(consumed?.protein_grams.toString() || '0');
@@ -79,17 +80,24 @@ export function MealCard({ mealType, consumed, planned, onSave }: MealCardProps)
   };
 
   const handleAddFood = async (food: Food, quantity: number): Promise<void> => {
-    // First ensure we have a consumed meal record
-    if (!consumed) {
-      // Create an empty consumed meal first
-      await onSave({ protein: 0, carbs: 0, fat: 0 });
-      toast.info('Aguarde um momento e tente novamente');
-      return;
+    // Ensure we have a consumed meal record with a real database ID
+    let mealId = consumed?.id;
+    
+    if (!mealId || mealId.startsWith('temp_')) {
+      const ensuredMeal = await onEnsureMeal();
+      if (!ensuredMeal) {
+        // Error toast already shown by ensureMeal
+        return;
+      }
+      mealId = ensuredMeal.id;
     }
     
-    const result = await addItem(food, quantity);
+    // Now add the food item using the guaranteed real meal ID
+    const result = await addItem(food, quantity, mealId);
     if (result) {
       toast.success(`${food.name} adicionado!`);
+      // Refetch items to ensure we have the latest data
+      refetch();
     }
   };
 

@@ -87,6 +87,7 @@ export function MealsSection({ date, consumedMealsData }: MealsSectionProps) {
               consumed={getMealByType(mealType)}
               planned={planned}
               onSave={(macros) => handleSave(mealType, macros)}
+              onEnsureMeal={() => consumedMealsData.ensureMeal(mealType)}
             />
           );
         })}
