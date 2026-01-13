@@ -19,11 +19,16 @@ import { useUserConfiguration } from '@/hooks/useUserConfiguration';
 export default function Dashboard() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const dateString = format(selectedDate, 'yyyy-MM-dd');
-  const { alerts, isTrainingDay } = useAlerts(dateString);
   const { config, dailyTargets } = useUserConfiguration();
   
   // Centralized consumed meals state - single source of truth
   const consumedMealsData = useConsumedMeals(dateString);
+  
+  // Pass totalConsumed to useAlerts to ensure consistent data source
+  const { alerts, isTrainingDay } = useAlerts({
+    date: dateString,
+    totalConsumed: consumedMealsData.totalConsumed
+  });
 
   return (
     <div className="min-h-screen bg-background">
