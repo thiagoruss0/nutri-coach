@@ -78,7 +78,7 @@ function MetricRow({ label, value1, value2, unit, inverseColors = false }: Metri
 
 export function EvolutionComparison({ records }: EvolutionComparisonProps) {
   const [date1, setDate1] = useState<string>(records.length > 1 ? records[0].date : '');
-  const [date2, setDate2] = useState<string>(records.length > 0 ? records[records.length - 1].date : '');
+  const [date2, setDate2] = useState<string>(records.length > 1 ? records[records.length - 1].date : '');
 
   if (records.length < 2) {
     return (
