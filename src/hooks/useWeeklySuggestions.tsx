@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { useUserConfiguration, Phase } from './useUserConfiguration';
-import { subDays, format } from 'date-fns';
+import { subDays, format, differenceInWeeks } from 'date-fns';
 import { createLogger } from '@/utils/logger';
 
 const log = createLogger('WeeklySuggestions');
@@ -336,6 +336,32 @@ export function useWeeklySuggestions() {
         reason: 'Consumo médio de carboidratos abaixo de 90%. Isso pode afetar performance e recuperação.',
         priority: avgCarbsRatio < 0.8 ? 'high' : 'medium',
       });
+    }
+
+    // ========== METABOLIC ADAPTATION WARNING ==========
+    // After 8+ weeks in CUT phase, warn about potential metabolic adaptation
+    if (phase === 'CUT' && config.phase_started_at) {
+      const weeksInPhase = differenceInWeeks(new Date(), new Date(config.phase_started_at));
+      
+      if (weeksInPhase >= 12) {
+        suggestionList.push({
+          id: 'metabolic_adaptation_urgent',
+          type: 'maintain',
+          macro: 'carbs',
+          adjustment: 0,
+          reason: `Você está em déficit calórico há ${weeksInPhase} semanas. Seu metabolismo provavelmente se adaptou significativamente. Recomendamos fortemente uma semana de manutenção (diet break) ou recalcular seu TDEE.`,
+          priority: 'high',
+        });
+      } else if (weeksInPhase >= 8) {
+        suggestionList.push({
+          id: 'metabolic_adaptation_warning',
+          type: 'maintain',
+          macro: 'carbs',
+          adjustment: 0,
+          reason: `Você está em déficit calórico há ${weeksInPhase} semanas. Seu metabolismo pode ter se adaptado. Considere uma semana de manutenção (diet break) ou recalcular seu TDEE.`,
+          priority: 'medium',
+        });
+      }
     }
 
     return suggestionList;
