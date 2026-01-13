@@ -21,26 +21,10 @@ export interface ValidationResult {
   correctedData: ExtractedData;
 }
 
-interface ValidationRange {
-  min: number;
-  max: number;
-  unit: string;
-  label: string;
-}
+import { BODY_REPORT_FIELD_META, type ValidationRangeWithMeta } from '@/constants/validationRanges';
 
-const VALIDATION_RANGES: Record<string, ValidationRange> = {
-  weight: { min: 30, max: 200, unit: 'kg', label: 'Peso' },
-  body_fat_percentage: { min: 3, max: 60, unit: '%', label: 'Gordura Corporal' },
-  skeletal_muscle_mass: { min: 10, max: 80, unit: 'kg', label: 'Massa Muscular Esquelética' },
-  muscle_mass: { min: 20, max: 100, unit: 'kg', label: 'Massa Magra Total' },
-  body_water: { min: 20, max: 80, unit: 'L', label: 'Água Corporal' },
-  protein_mass: { min: 5, max: 30, unit: 'kg', label: 'Proteína' },
-  mineral_mass: { min: 1, max: 10, unit: 'kg', label: 'Minerais' },
-  bmi: { min: 12, max: 50, unit: 'kg/m²', label: 'IMC' },
-  bmr: { min: 800, max: 4000, unit: 'kcal', label: 'Taxa Metabólica Basal' },
-  visceral_fat_level: { min: 1, max: 30, unit: '', label: 'Nível Gordura Visceral' },
-  inbody_score: { min: 0, max: 100, unit: '', label: 'Pontuação' },
-};
+// Use centralized validation ranges
+const VALIDATION_RANGES: Record<string, ValidationRangeWithMeta> = BODY_REPORT_FIELD_META;
 
 // Type-safe field names for ExtractedData numeric fields
 type NumericExtractedField = Exclude<keyof ExtractedData, 'report_source' | 'date'>;
