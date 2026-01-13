@@ -43,7 +43,8 @@ const photoTypeLabels: Record<PhotoType, string> = {
 
 export function PhotoUploadDialog({ open, onOpenChange }: PhotoUploadDialogProps) {
   const { uploadPhoto, uploadProgress } = useProgressPhotos();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const [date, setDate] = useState<Date>(new Date());
   const [photoType, setPhotoType] = useState<PhotoType>('front');
@@ -128,8 +129,11 @@ export function PhotoUploadDialog({ open, onOpenChange }: PhotoUploadDialogProps
   const clearSelection = () => {
     setSelectedFile(null);
     setPreviewUrl(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+    if (cameraInputRef.current) {
+      cameraInputRef.current.value = '';
+    }
+    if (galleryInputRef.current) {
+      galleryInputRef.current.value = '';
     }
   };
 
@@ -213,8 +217,18 @@ export function PhotoUploadDialog({ open, onOpenChange }: PhotoUploadDialogProps
           {/* File Upload Area */}
           <div className="space-y-2">
             <Label>Foto</Label>
+            
+            {/* Hidden inputs - one for camera, one for gallery */}
             <input
-              ref={fileInputRef}
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleInputChange}
+              className="hidden"
+            />
+            <input
+              ref={galleryInputRef}
               type="file"
               accept="image/*"
               onChange={handleInputChange}
@@ -239,27 +253,47 @@ export function PhotoUploadDialog({ open, onOpenChange }: PhotoUploadDialogProps
                 </Button>
               </div>
             ) : (
-              <div
-                className={cn(
-                  'border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors',
-                  isDragging
-                    ? 'border-primary bg-primary/5'
-                    : 'border-muted-foreground/25 hover:border-primary/50'
-                )}
-                onClick={() => fileInputRef.current?.click()}
-                onDrop={handleDrop}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-              >
-                <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                  <div className="flex gap-2">
-                    <Upload className="h-8 w-8" />
-                    <ImageIcon className="h-8 w-8" />
+              <div className="space-y-3">
+                {/* Explicit buttons for camera and gallery */}
+                <div className="grid grid-cols-2 gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-24 flex-col gap-2"
+                    onClick={() => cameraInputRef.current?.click()}
+                  >
+                    <Camera className="h-8 w-8 text-primary" />
+                    <span className="text-sm font-medium">Tirar Foto</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-24 flex-col gap-2"
+                    onClick={() => galleryInputRef.current?.click()}
+                  >
+                    <ImageIcon className="h-8 w-8 text-primary" />
+                    <span className="text-sm font-medium">Galeria</span>
+                  </Button>
+                </div>
+                
+                {/* Drag and drop area */}
+                <div
+                  className={cn(
+                    'border-2 border-dashed rounded-lg p-4 text-center transition-colors',
+                    isDragging
+                      ? 'border-primary bg-primary/5'
+                      : 'border-muted-foreground/25'
+                  )}
+                  onDrop={handleDrop}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                >
+                  <div className="flex flex-col items-center gap-1 text-muted-foreground">
+                    <Upload className="h-5 w-5" />
+                    <p className="text-xs">
+                      Ou arraste uma foto aqui
+                    </p>
                   </div>
-                  <p className="text-sm">
-                    Arraste uma foto ou clique para selecionar
-                  </p>
-                  <p className="text-xs">PNG, JPG até 10MB</p>
                 </div>
               </div>
             )}
