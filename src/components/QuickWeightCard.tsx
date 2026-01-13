@@ -12,18 +12,25 @@ import { useUserConfiguration } from '@/hooks/useUserConfiguration';
 import { useConfetti } from '@/hooks/useConfetti';
 import { cn } from '@/lib/utils';
 
-export function QuickWeightCard() {
+interface QuickWeightCardProps {
+  selectedDate?: string; // formato 'yyyy-MM-dd'
+}
+
+export function QuickWeightCard({ selectedDate }: QuickWeightCardProps) {
+  const today = format(new Date(), 'yyyy-MM-dd');
+  const isViewingPastDate = selectedDate && selectedDate !== today;
+  
   const { 
-    todayRecord, 
+    selectedDateRecord,
     lastRecord, 
     last7DaysData,
     weeklyChange, 
     distanceToGoal, 
-    hasLoggedToday, 
+    hasLoggedSelectedDate, 
     saveWeight, 
     isSaving,
     isLoading 
-  } = useDailyWeight();
+  } = useDailyWeight(selectedDate);
   
   const { config } = useUserConfiguration();
   const { celebrate } = useConfetti();
@@ -31,16 +38,16 @@ export function QuickWeightCard() {
   const [weight, setWeight] = useState('');
   const [hasEdited, setHasEdited] = useState(false);
 
-  // Inicializar com último peso registrado
+  // Inicializar com peso da data selecionada ou último peso registrado
   useEffect(() => {
     if (!hasEdited) {
-      if (todayRecord) {
-        setWeight(todayRecord.weight.toString());
+      if (selectedDateRecord) {
+        setWeight(selectedDateRecord.weight.toString());
       } else if (lastRecord) {
         setWeight(lastRecord.weight.toString());
       }
     }
-  }, [todayRecord, lastRecord, hasEdited]);
+  }, [selectedDateRecord, lastRecord, hasEdited]);
 
   const handleWeightChange = (value: string) => {
     setWeight(value);
@@ -75,8 +82,9 @@ export function QuickWeightCard() {
   const formatDate = (dateStr: string) => 
     format(new Date(dateStr), "dd/MM", { locale: ptBR });
 
-  const currentWeight = todayRecord?.weight ?? lastRecord?.weight;
-  const displayDate = todayRecord?.date ?? lastRecord?.date;
+  // Mostrar peso da data selecionada ou fallback para último registro
+  const currentWeight = selectedDateRecord?.weight ?? lastRecord?.weight;
+  const displayDate = selectedDateRecord?.date ?? lastRecord?.date;
 
   // Determinar cor da variação semanal baseado no objetivo
   const getWeeklyChangeColor = () => {
@@ -144,7 +152,7 @@ export function QuickWeightCard() {
   return (
     <Card className={cn(
       "transition-all duration-300",
-      hasLoggedToday && "border-success/30 bg-success/5"
+      hasLoggedSelectedDate && "border-success/30 bg-success/5"
     )}>
       <CardContent className="py-4">
         <div className="flex flex-col gap-4">
@@ -153,7 +161,7 @@ export function QuickWeightCard() {
             <div className="flex items-center gap-2">
               <Scale className="w-5 h-5 text-primary" />
               <span className="font-medium">Peso Diário</span>
-              {hasLoggedToday && (
+              {hasLoggedSelectedDate && (
                 <Badge variant="outline" className="text-success border-success/50 bg-success/10">
                   <CheckCircle className="w-3 h-3 mr-1" />
                   Registrado

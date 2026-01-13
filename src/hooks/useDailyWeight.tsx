@@ -14,33 +14,34 @@ interface WeightRecord {
 }
 
 interface UseDailyWeightReturn {
-  todayRecord: WeightRecord | null;
+  selectedDateRecord: WeightRecord | null;
   lastRecord: WeightRecord | null;
   weekAgoRecord: WeightRecord | null;
   last7DaysData: WeightRecord[];
   weeklyChange: number | null;
   distanceToGoal: number | null;
-  hasLoggedToday: boolean;
+  hasLoggedSelectedDate: boolean;
   saveWeight: (weight: number) => Promise<void>;
   isSaving: boolean;
   isLoading: boolean;
 }
 
-export function useDailyWeight(): UseDailyWeightReturn {
+export function useDailyWeight(selectedDate?: string): UseDailyWeightReturn {
   const { user } = useAuth();
   const { config, syncCurrentWeight } = useUserConfiguration();
   const queryClient = useQueryClient();
   const today = format(new Date(), 'yyyy-MM-dd');
+  const targetDate = selectedDate || today;
 
-  // Query: Registro de hoje
-  const { data: todayRecord, isLoading: loadingToday } = useQuery({
-    queryKey: ['weight-today', user?.id, today],
+  // Query: Registro da data selecionada
+  const { data: selectedDateRecord, isLoading: loadingSelected } = useQuery({
+    queryKey: ['weight-selected', user?.id, targetDate],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('body_evolution')
         .select('weight, date')
         .eq('user_id', user!.id)
-        .eq('date', today)
+        .eq('date', targetDate)
         .maybeSingle();
       
       if (error) throw error;
@@ -105,18 +106,18 @@ export function useDailyWeight(): UseDailyWeightReturn {
     enabled: !!user?.id,
   });
 
-  // Mutation: Salvar peso
+  // Mutation: Salvar peso na data selecionada
   const saveMutation = useMutation({
     mutationFn: async (weight: number) => {
       if (!user) throw new Error('Usuário não autenticado');
 
-      // Upsert no body_evolution (inserir ou atualizar se já existe hoje)
+      // Upsert no body_evolution (inserir ou atualizar na data selecionada)
       const { error } = await supabase
         .from('body_evolution')
         .upsert(
           {
             user_id: user.id,
-            date: today,
+            date: targetDate,
             weight,
           },
           { onConflict: 'user_id,date' }
@@ -124,12 +125,14 @@ export function useDailyWeight(): UseDailyWeightReturn {
 
       if (error) throw error;
 
-      // Sincronizar current_weight na configuração do usuário
-      await syncCurrentWeight(weight, today, 'evolution');
+      // Sincronizar current_weight apenas se for a data de hoje
+      if (targetDate === today) {
+        await syncCurrentWeight(weight, today, 'evolution');
+      }
     },
     onSuccess: () => {
       // Invalidar queries relacionadas
-      queryClient.invalidateQueries({ queryKey: ['weight-today'] });
+      queryClient.invalidateQueries({ queryKey: ['weight-selected'] });
       queryClient.invalidateQueries({ queryKey: ['weight-last'] });
       queryClient.invalidateQueries({ queryKey: ['weight-week-ago'] });
       queryClient.invalidateQueries({ queryKey: ['weight-last-7-days'] });
@@ -146,7 +149,7 @@ export function useDailyWeight(): UseDailyWeightReturn {
   });
 
   // Cálculos derivados
-  const currentWeight = todayRecord?.weight ?? lastRecord?.weight;
+  const currentWeight = selectedDateRecord?.weight ?? lastRecord?.weight;
   
   const weeklyChange = currentWeight && weekAgoRecord
     ? Number((currentWeight - weekAgoRecord.weight).toFixed(1))
@@ -157,15 +160,15 @@ export function useDailyWeight(): UseDailyWeightReturn {
     : null;
 
   return {
-    todayRecord,
+    selectedDateRecord,
     lastRecord,
     weekAgoRecord,
     last7DaysData,
     weeklyChange,
     distanceToGoal,
-    hasLoggedToday: !!todayRecord,
+    hasLoggedSelectedDate: !!selectedDateRecord,
     saveWeight: saveMutation.mutateAsync,
     isSaving: saveMutation.isPending,
-    isLoading: loadingToday || loadingLast,
+    isLoading: loadingSelected || loadingLast,
   };
 }
