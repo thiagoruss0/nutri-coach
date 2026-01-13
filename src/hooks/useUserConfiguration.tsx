@@ -291,9 +291,14 @@ export function useUserConfiguration() {
     setPendingCount(0);
   }, [user]);
 
-  // Cleanup: flush pending updates when component unmounts
+  // Cleanup: clear debounce timer and flush pending updates when component unmounts
   useEffect(() => {
     return () => {
+      // Clear debounce timer first to prevent race conditions
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
       flushPendingUpdates();
     };
   }, [flushPendingUpdates]);
