@@ -37,7 +37,9 @@ export function EnhancedTooltip({
             const value = Number(p.value);
             const prevValue = previousData?.[dataKeyStr] as number | undefined;
             const diff = prevValue != null ? value - prevValue : null;
-            const diffPct = prevValue && diff ? ((diff / prevValue) * 100) : null;
+            const diffPct = (prevValue !== null && prevValue !== undefined && prevValue !== 0 && diff !== null && diff !== undefined) 
+              ? ((diff / prevValue) * 100) 
+              : null;
 
             return (
               <div key={dataKeyStr} className="space-y-1">
