@@ -2,8 +2,11 @@ import { useMemo } from 'react';
 import { useUserConfiguration } from './useUserConfiguration';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
-import { startOfMonth, subMonths, format, getDate } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { 
+  getLastMonthRange, 
+  isWithinFirstDaysOfMonth, 
+  formatMonthOnly 
+} from '@/utils/dateUtils';
 
 export type GoalAlertType = 'weight_close' | 'weight_reached' | 'body_fat_close' | 'body_fat_reached' | 'deadline_warning' | 'checkin_reminder' | 'report_reminder';
 
@@ -125,15 +128,14 @@ export function useGoalAlerts() {
     const goal = config.goal;
 
     // Monthly report reminder (first 5 days of month)
-    const today = new Date();
-    const dayOfMonth = getDate(today);
-    if (dayOfMonth <= 5 && monthlyReports) {
-      const lastMonth = startOfMonth(subMonths(today, 1));
-      const lastMonthStr = format(lastMonth, 'yyyy-MM-dd');
-      const hasLastMonthReport = monthlyReports.some(r => r.report_month === lastMonthStr);
+    if (isWithinFirstDaysOfMonth(5) && monthlyReports) {
+      const lastMonthRange = getLastMonthRange();
+      const hasLastMonthReport = monthlyReports.some(
+        r => r.report_month === lastMonthRange.isoDate
+      );
       
       if (!hasLastMonthReport) {
-        const lastMonthLabel = format(lastMonth, "MMMM", { locale: ptBR });
+        const lastMonthLabel = formatMonthOnly(lastMonthRange.start);
         alertList.push({
           id: 'monthly_report_pending',
           type: 'report_reminder',
@@ -282,8 +284,9 @@ export function useGoalAlerts() {
     const goalDeadline = config.goal_deadline;
     if (goalDeadline && targetWeight && currentWeight) {
       const deadline = new Date(goalDeadline);
+      const now = new Date();
       const daysUntilDeadline = Math.ceil(
-        (deadline.getTime() - today.getTime()) / (24 * 60 * 60 * 1000)
+        (deadline.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)
       );
       
       const weightDiff = Math.abs(currentWeight - targetWeight);
