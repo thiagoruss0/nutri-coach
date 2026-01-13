@@ -747,47 +747,86 @@ export default function Settings() {
                 </div>
               </div>
             ) : (
-              /* Traditional inputs when TDEE is not active */
-              <div className="grid gap-6 sm:grid-cols-3">
-                <div className="space-y-2">
-                  <Label htmlFor="protein" className="text-protein">Proteína (g/kg)</Label>
-                  <Input
-                    id="protein"
-                    type="number"
-                    step="0.1"
-                    value={proteinPerKg}
-                    onChange={(e) => setProteinPerKg(e.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Diário: {((parseFloat(weight) || 0) * (parseFloat(proteinPerKg) || 0)).toFixed(0)}g
-                  </p>
+              /* MacroSlider inputs when TDEE is not active - with phase-specific ranges */
+              <div className="space-y-8">
+                {/* Info box com ranges da fase */}
+                <div className="p-4 rounded-lg bg-primary/10 border border-primary/20">
+                  <p className="text-sm font-medium mb-2">Ranges recomendados para {goal}</p>
+                  <div className="grid grid-cols-3 gap-4 text-xs">
+                    <div>
+                      <span className="text-muted-foreground">Proteína:</span>
+                      <span className="ml-1 font-medium text-protein">
+                        {MACRO_RANGES[goal].protein.min}-{MACRO_RANGES[goal].protein.max} g/kg
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Carbs:</span>
+                      <span className="ml-1 font-medium text-carbs">
+                        {MACRO_RANGES[goal].carbs_per_kg.min}-{MACRO_RANGES[goal].carbs_per_kg.max} g/kg
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Gordura:</span>
+                      <span className="ml-1 font-medium text-fat">
+                        {MACRO_RANGES[goal].fat_per_kg.min}-{MACRO_RANGES[goal].fat_per_kg.max} g/kg
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="carbs" className="text-carbs">Carboidratos (g/kg)</Label>
-                  <Input
-                    id="carbs"
-                    type="number"
-                    step="0.1"
-                    value={carbsPerKg}
-                    onChange={(e) => setCarbsPerKg(e.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Diário: {((parseFloat(weight) || 0) * (parseFloat(carbsPerKg) || 0)).toFixed(0)}g
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="fat" className="text-fat">Gorduras (g/kg)</Label>
-                  <Input
-                    id="fat"
-                    type="number"
-                    step="0.1"
-                    value={fatPerKg}
-                    onChange={(e) => setFatPerKg(e.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Diário: {((parseFloat(weight) || 0) * (parseFloat(fatPerKg) || 0)).toFixed(0)}g
-                  </p>
-                </div>
+
+                {/* Proteína Slider */}
+                <MacroSlider
+                  label="Proteína"
+                  value={parseFloat(proteinPerKg) || MACRO_RANGES[goal].protein.default}
+                  onChange={(value) => {
+                    setProteinPerKg(value.toFixed(1));
+                    updateConfigDebounced({ protein_per_kg: value });
+                  }}
+                  min={MACRO_RANGES[goal].protein.min}
+                  max={MACRO_RANGES[goal].protein.max}
+                  step={0.1}
+                  unit="g/kg"
+                  colorClass="protein"
+                  weight={parseFloat(weight) || 70}
+                  showDailyGrams
+                  isSaving={isSyncing}
+                />
+
+                {/* Carboidratos Slider */}
+                <MacroSlider
+                  label="Carboidratos"
+                  value={parseFloat(carbsPerKg) || MACRO_RANGES[goal].carbs_per_kg.default}
+                  onChange={(value) => {
+                    setCarbsPerKg(value.toFixed(1));
+                    updateConfigDebounced({ carbs_per_kg: value });
+                  }}
+                  min={MACRO_RANGES[goal].carbs_per_kg.min}
+                  max={MACRO_RANGES[goal].carbs_per_kg.max}
+                  step={0.1}
+                  unit="g/kg"
+                  colorClass="carbs"
+                  weight={parseFloat(weight) || 70}
+                  showDailyGrams
+                  isSaving={isSyncing}
+                />
+
+                {/* Gorduras Slider */}
+                <MacroSlider
+                  label="Gorduras"
+                  value={parseFloat(fatPerKg) || MACRO_RANGES[goal].fat_per_kg.default}
+                  onChange={(value) => {
+                    setFatPerKg(value.toFixed(2));
+                    updateConfigDebounced({ fat_per_kg: value });
+                  }}
+                  min={MACRO_RANGES[goal].fat_per_kg.min}
+                  max={MACRO_RANGES[goal].fat_per_kg.max}
+                  step={0.05}
+                  unit="g/kg"
+                  colorClass="fat"
+                  weight={parseFloat(weight) || 70}
+                  showDailyGrams
+                  isSaving={isSyncing}
+                />
               </div>
             )}
 
