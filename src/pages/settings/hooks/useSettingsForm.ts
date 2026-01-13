@@ -108,10 +108,21 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
   const handlePhaseChange = useCallback((newPhase: Phase) => {
     setValue('goal', newPhase);
     const range = MACRO_RANGES[newPhase];
-    setValue('proteinPerKg', range.protein.default.toString());
-    setValue('carbsPerKg', range.carbs_per_kg.default.toString());
-    setValue('fatPerKg', range.fat_per_kg.default.toString());
-  }, [setValue]);
+    
+    // Obter valores atuais
+    const currentProtein = parseFloat(getValues('proteinPerKg')) || range.protein.default;
+    const currentCarbs = parseFloat(getValues('carbsPerKg')) || range.carbs_per_kg.default;
+    const currentFat = parseFloat(getValues('fatPerKg')) || range.fat_per_kg.default;
+    
+    // Clampar valores para os novos ranges (evita "Fora do range" após mudança de fase)
+    const clampedProtein = Math.max(range.protein.min, Math.min(range.protein.max, currentProtein));
+    const clampedCarbs = Math.max(range.carbs_per_kg.min, Math.min(range.carbs_per_kg.max, currentCarbs));
+    const clampedFat = Math.max(range.fat_per_kg.min, Math.min(range.fat_per_kg.max, currentFat));
+    
+    setValue('proteinPerKg', clampedProtein.toFixed(1));
+    setValue('carbsPerKg', clampedCarbs.toFixed(1));
+    setValue('fatPerKg', clampedFat.toFixed(2));
+  }, [setValue, getValues]);
 
   const toggleTrainingDay = useCallback((day: number) => {
     const currentDays = getValues('trainingDays');
