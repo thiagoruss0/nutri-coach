@@ -22,7 +22,7 @@ export function AppHeader() {
           <div className="w-9 h-9 rounded-lg gradient-primary flex items-center justify-center glow-primary">
             <Dumbbell className="w-5 h-5 text-white" />
           </div>
-          <span className="font-display text-2xl tracking-wide">NutriEvolution</span>
+          <span className="font-display text-2xl tracking-wide">NutriSuit</span>
         </Link>
 
         <div className="flex items-center gap-4">
