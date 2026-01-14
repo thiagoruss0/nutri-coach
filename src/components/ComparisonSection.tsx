@@ -64,10 +64,16 @@ export function ComparisonSection({ date, consumedMealsData }: ComparisonSection
   const carbRatio = dailyTargets.carbs > 0 ? totalConsumed.carbs / dailyTargets.carbs : 0;
   const lowCarbAlert = carbRatio < 0.9;
 
+  const colorClasses = {
+    protein: { bg: 'bg-protein/20', fill: 'bg-protein' },
+    carbs: { bg: 'bg-carbs/20', fill: 'bg-carbs' },
+    fat: { bg: 'bg-fat/20', fill: 'bg-fat' },
+  };
+
   const macros = [
-    { name: 'Proteína', consumed: totalConsumed.protein, planned: dailyTargets.protein, ...proteinStatus, colorClass: 'text-protein' },
-    { name: 'Carboidratos', consumed: totalConsumed.carbs, planned: dailyTargets.carbs, ...carbsStatus, colorClass: 'text-carbs' },
-    { name: 'Gorduras', consumed: totalConsumed.fat, planned: dailyTargets.fat, ...fatStatus, colorClass: 'text-fat' },
+    { name: 'Proteína', colorKey: 'protein' as const, consumed: totalConsumed.protein, planned: dailyTargets.protein, ...proteinStatus, colorClass: 'text-protein' },
+    { name: 'Carboidratos', colorKey: 'carbs' as const, consumed: totalConsumed.carbs, planned: dailyTargets.carbs, ...carbsStatus, colorClass: 'text-carbs' },
+    { name: 'Gorduras', colorKey: 'fat' as const, consumed: totalConsumed.fat, planned: dailyTargets.fat, ...fatStatus, colorClass: 'text-fat' },
   ];
 
   return (
@@ -86,6 +92,7 @@ export function ComparisonSection({ date, consumedMealsData }: ComparisonSection
                 <th className="text-left py-3 px-2 text-sm font-medium text-muted-foreground">Macro</th>
                 <th className="text-right py-3 px-2 text-sm font-medium text-muted-foreground">Planejado</th>
                 <th className="text-right py-3 px-2 text-sm font-medium text-muted-foreground">Consumido</th>
+                <th className="py-3 px-2 text-sm font-medium text-muted-foreground min-w-[100px]">Progresso</th>
                 <th className="text-right py-3 px-2 text-sm font-medium text-muted-foreground">Diferença</th>
                 <th className="text-center py-3 px-2 text-sm font-medium text-muted-foreground">Status</th>
               </tr>
@@ -93,11 +100,25 @@ export function ComparisonSection({ date, consumedMealsData }: ComparisonSection
             <tbody>
               {macros.map((macro) => {
                 const diff = macro.consumed - macro.planned;
+                const percentage = macro.planned > 0 ? Math.round((macro.consumed / macro.planned) * 100) : 0;
                 return (
                   <tr key={macro.name} className="border-b last:border-0">
                     <td className={cn('py-3 px-2 font-medium', macro.colorClass)}>{macro.name}</td>
                     <td className="text-right py-3 px-2 text-muted-foreground">{macro.planned.toFixed(0)}g</td>
                     <td className="text-right py-3 px-2 font-semibold">{macro.consumed.toFixed(0)}g</td>
+                    <td className="py-3 px-2">
+                      <div className="w-full">
+                        <div className={cn('h-2.5 rounded-full overflow-hidden', colorClasses[macro.colorKey].bg)}>
+                          <div
+                            className={cn(
+                              'h-full rounded-full transition-all duration-500',
+                              percentage > 110 ? 'bg-destructive' : colorClasses[macro.colorKey].fill
+                            )}
+                            style={{ width: `${Math.min(percentage, 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    </td>
                     <td className={cn('text-right py-3 px-2 font-medium', diff >= 0 ? 'text-success' : 'text-destructive')}>
                       {diff >= 0 ? '+' : ''}{diff.toFixed(0)}g
                     </td>
