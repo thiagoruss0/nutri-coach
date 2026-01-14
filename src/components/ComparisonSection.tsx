@@ -18,19 +18,43 @@ export function ComparisonSection({ date, consumedMealsData }: ComparisonSection
   if (isLoading || !dailyTargets) return null;
 
   const getStatus = (consumed: number, planned: number) => {
-    if (planned === 0) return { status: 'neutral', icon: null, label: '-' };
-    const ratio = consumed / planned;
+    if (planned === 0) return { status: 'neutral', icon: null, label: '-', color: 'text-muted-foreground', bg: 'bg-muted/10' };
     
+    const ratio = consumed / planned;
+    const percentage = Math.round(ratio * 100);
+    
+    // Dentro da faixa ideal (90-110%)
     if (ratio >= 0.9 && ratio <= 1.1) {
-      return { status: 'ok', icon: Check, label: '✅ OK', color: 'text-success', bg: 'bg-success/10' };
+      return { 
+        status: 'ok', 
+        icon: Check, 
+        label: `OK (${percentage}%)`, 
+        color: 'text-success', 
+        bg: 'bg-success/10' 
+      };
     }
-    if (ratio >= 0.7 && ratio < 0.9) {
-      return { status: 'low', icon: AlertTriangle, label: '⚠️ Atenção', color: 'text-warning', bg: 'bg-warning/10' };
+    
+    // Abaixo do planejado
+    if (ratio < 1) {
+      const isWarning = ratio >= 0.7; // 70-90% é warning, abaixo é danger
+      return { 
+        status: 'low', 
+        icon: AlertTriangle, 
+        label: `Abaixo (${percentage}%)`, 
+        color: isWarning ? 'text-warning' : 'text-destructive', 
+        bg: isWarning ? 'bg-warning/10' : 'bg-destructive/10' 
+      };
     }
-    if (ratio > 1.1 && ratio <= 1.3) {
-      return { status: 'high', icon: AlertTriangle, label: '⚠️ Atenção', color: 'text-warning', bg: 'bg-warning/10' };
-    }
-    return { status: 'off', icon: X, label: '❌ Fora', color: 'text-destructive', bg: 'bg-destructive/10' };
+    
+    // Acima do planejado
+    const isWarning = ratio <= 1.3; // 110-130% é warning, acima é danger
+    return { 
+      status: 'high', 
+      icon: AlertTriangle, 
+      label: `Acima (${percentage}%)`, 
+      color: isWarning ? 'text-warning' : 'text-destructive', 
+      bg: isWarning ? 'bg-warning/10' : 'bg-destructive/10' 
+    };
   };
 
   const proteinStatus = getStatus(totalConsumed.protein, dailyTargets.protein);
