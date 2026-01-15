@@ -53,13 +53,72 @@ serve(async (req) => {
       new Date(b.date).getTime() - new Date(a.date).getTime()
     );
 
+    // Get first (oldest) and last (most recent) records for trend calculation
+    const latestRecord = sortedRecords[0];
+    const oldestRecord = sortedRecords[sortedRecords.length - 1];
+
+    // Pre-calculate trends to help AI interpret correctly
+    const fatChange = (latestRecord.body_fat_percentage && oldestRecord.body_fat_percentage)
+      ? latestRecord.body_fat_percentage - oldestRecord.body_fat_percentage
+      : null;
+    
+    const muscleChange = (latestRecord.muscle_mass && oldestRecord.muscle_mass)
+      ? latestRecord.muscle_mass - oldestRecord.muscle_mass
+      : null;
+
+    // Calculate recommended daily water intake (35-40ml per kg of body weight)
+    const currentWeight = latestRecord.weight || 70;
+    const waterIntakeMin = (currentWeight * 0.035).toFixed(1);
+    const waterIntakeMax = (currentWeight * 0.040).toFixed(1);
+
+    // Calculate goal progress correctly
+    let goalProgressPercent: number | null = null;
+    if (goals?.target_weight && latestRecord.weight && oldestRecord.weight) {
+      const startWeight = oldestRecord.weight;
+      const currentWeightVal = latestRecord.weight;
+      const targetWeight = goals.target_weight;
+      
+      // For CUT: losing weight (start > target)
+      // For GAIN: gaining weight (target > start)
+      if (goals.phase === 'CUT' && startWeight > targetWeight) {
+        const totalToLose = startWeight - targetWeight;
+        const lostSoFar = startWeight - currentWeightVal;
+        goalProgressPercent = Math.max(0, Math.min(100, (lostSoFar / totalToLose) * 100));
+      } else if (goals.phase === 'GANHO' && targetWeight > startWeight) {
+        const totalToGain = targetWeight - startWeight;
+        const gainedSoFar = currentWeightVal - startWeight;
+        goalProgressPercent = Math.max(0, Math.min(100, (gainedSoFar / totalToGain) * 100));
+      }
+    }
+
+    // Pre-calculated context data
+    const contextData = {
+      peso_inicial: oldestRecord.weight,
+      peso_atual: latestRecord.weight,
+      gordura_inicial: oldestRecord.body_fat_percentage,
+      gordura_atual: latestRecord.body_fat_percentage,
+      musculo_inicial: oldestRecord.muscle_mass,
+      musculo_atual: latestRecord.muscle_mass,
+      variacao_gordura: fatChange,
+      variacao_musculo: muscleChange,
+      tendencia_gordura: fatChange !== null 
+        ? (fatChange < 0 ? 'DIMINUIU (improving)' : fatChange > 0 ? 'AUMENTOU (declining)' : 'ESTÁVEL (stable)')
+        : 'N/A',
+      tendencia_musculo: muscleChange !== null
+        ? (muscleChange > 0 ? 'AUMENTOU (improving)' : muscleChange < 0 ? 'DIMINUIU (declining)' : 'ESTÁVEL (stable)')
+        : 'N/A',
+      agua_corporal_total_litros: latestRecord.body_water,
+      recomendacao_agua_diaria: `${waterIntakeMin} a ${waterIntakeMax}L por dia`,
+      progresso_meta_calculado: goalProgressPercent !== null ? goalProgressPercent.toFixed(1) + '%' : 'N/A'
+    };
+
     // Build context for AI
     const recordsContext = sortedRecords.map(r => ({
       data: r.date,
       peso: r.weight,
       gordura_percentual: r.body_fat_percentage,
       massa_muscular: r.muscle_mass,
-      agua_corporal: r.body_water,
+      agua_corporal_total: r.body_water,
       proteina: r.protein,
       massa_ossea: r.bone_mass,
       tmb: r.bmr,
@@ -79,14 +138,40 @@ serve(async (req) => {
     const systemPrompt = `Você é um especialista em análise de composição corporal e nutrição esportiva.
 Analise os dados de bioimpedância do usuário e forneça insights personalizados.
 
-REGRAS IMPORTANTES:
-- Seja motivador mas realista
-- Use dados concretos para embasar análises
-- Calcule taxas de mudança quando possível
-- Considere a fase atual do usuário (CUT/MANTER/GANHO)
-- Foque em tendências, não em valores isolados
-- Recomendações devem ser práticas e acionáveis
-- Responda em português brasileiro
+REGRAS CRÍTICAS DE INTERPRETAÇÃO:
+
+1. TENDÊNCIA DE GORDURA (fatTrend):
+   - Se percentual de gordura DIMINUIU = "improving" (positivo, bom para saúde)
+   - Se percentual de gordura AUMENTOU = "declining" (negativo, ruim)
+   - Se percentual de gordura estável = "stable"
+   - ATENÇÃO: Menos gordura corporal é SEMPRE melhor, independente da fase
+   - USE o valor pré-calculado em tendencia_gordura como referência
+
+2. TENDÊNCIA DE MÚSCULO (muscleTrend):
+   - Se massa muscular AUMENTOU = "improving" (positivo, bom)
+   - Se massa muscular DIMINUIU = "declining" (negativo, ruim)
+   - Se massa muscular estável = "stable"
+   - USE o valor pré-calculado em tendencia_musculo como referência
+
+3. ÁGUA CORPORAL (hydrationStatus):
+   - O valor "agua_corporal_total" é a ÁGUA CORPORAL TOTAL em litros (NÃO é ingestão diária!)
+   - Valor típico: 55-65% do peso corporal (~35-45L para adulto de 60-70kg)
+   - NUNCA recomende "manter acima de 40L" - isso é água corporal, não ingestão!
+   - Para RECOMENDAÇÃO de ingestão diária: use 35-40ml por kg de peso corporal
+   - Exemplo: pessoa de 62kg deve INGERIR ~2.2-2.5L de água POR DIA
+   - USE o valor em recomendacao_agua_diaria já calculado
+
+4. PROGRESSO DA META (goalProgress):
+   - O peso_alvo é onde o usuário QUER chegar
+   - Compare sempre PESO ATUAL vs PESO ALVO (não peso inicial com peso alvo)
+   - Para CUT: calcule quanto falta perder para chegar ao alvo
+   - Para GANHO: calcule quanto falta ganhar para chegar ao alvo
+   - USE o valor pré-calculado em progresso_meta_calculado como referência
+   - progressPercentage deve refletir o progresso real desde o início até agora
+
+5. RECOMENDAÇÕES:
+   - Sempre use valores de ingestão de água DIÁRIA (2-3L), não água corporal total
+   - Seja específico com números baseados no peso do usuário
 
 CONTEXTO DE FASES:
 - CUT: Objetivo é perder gordura (0.25-0.75% do peso/semana é ideal)
@@ -95,12 +180,23 @@ CONTEXTO DE FASES:
 
     const userPrompt = `Analise estes dados de bioimpedância e gere insights:
 
-HISTÓRICO DE EXAMES (do mais recente ao mais antigo):
+DADOS PRÉ-CALCULADOS (USE ESTES VALORES):
+- Peso: ${contextData.peso_inicial}kg → ${contextData.peso_atual}kg
+- Gordura: ${contextData.gordura_inicial}% → ${contextData.gordura_atual}% (variação: ${contextData.variacao_gordura !== null ? contextData.variacao_gordura.toFixed(1) + '%' : 'N/A'})
+- Tendência gordura: ${contextData.tendencia_gordura}
+- Músculo: ${contextData.musculo_inicial}kg → ${contextData.musculo_atual}kg (variação: ${contextData.variacao_musculo !== null ? contextData.variacao_musculo.toFixed(1) + 'kg' : 'N/A'})
+- Tendência músculo: ${contextData.tendencia_musculo}
+- Água corporal TOTAL: ${contextData.agua_corporal_total_litros}L (isso NÃO é ingestão diária!)
+- Recomendação de ingestão de água DIÁRIA: ${contextData.recomendacao_agua_diaria}
+- Progresso da meta: ${contextData.progresso_meta_calculado}
+
+HISTÓRICO COMPLETO DE EXAMES (do mais recente ao mais antigo):
 ${JSON.stringify(recordsContext, null, 2)}
 
 METAS DO USUÁRIO:
 ${JSON.stringify(goalsContext, null, 2)}
 
+ATENÇÃO: Use as tendências pré-calculadas acima para definir fatTrend e muscleTrend.
 Gere uma análise completa usando a função analyze_body_composition.`;
 
     const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
