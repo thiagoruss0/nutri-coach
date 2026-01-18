@@ -34,7 +34,11 @@ serve(async (req) => {
   }
 
   try {
-    const { records, goals } = await req.json() as { records: BodyRecord[]; goals: UserGoals };
+    const { records, goals, comparisonMode = 'recent' } = await req.json() as { 
+      records: BodyRecord[]; 
+      goals: UserGoals;
+      comparisonMode?: 'recent' | 'historic';
+    };
 
     if (!records || records.length < 2) {
       return new Response(
@@ -186,32 +190,41 @@ serve(async (req) => {
       prazo: goals?.goal_deadline || 'Não definido'
     };
 
+    // Determine which trend to use based on comparison mode
+    const trendToUse = comparisonMode === 'recent' ? 'RECENTE' : 'HISTÓRICA';
+    const trendDescription = comparisonMode === 'recent' 
+      ? 'Compara com o exame ANTERIOR (evolução imediata)'
+      : 'Compara com o PRIMEIRO exame (progresso total do período)';
+
     const systemPrompt = `Você é um especialista em análise de composição corporal e nutrição esportiva.
 Analise os dados de bioimpedância do usuário e forneça insights personalizados.
+
+MODO DE COMPARAÇÃO SELECIONADO: ${trendToUse}
+${trendDescription}
 
 REGRAS CRÍTICAS DE INTERPRETAÇÃO:
 
 1. TENDÊNCIA PRINCIPAL (para indicadores visuais fatTrend e muscleTrend):
-   - SEMPRE use a TENDÊNCIA RECENTE (comparando com o exame ANTERIOR)
-   - Isso reflete a evolução IMEDIATA e mais relevante para ajustes de dieta/treino
-   - Se não houver exame anterior, use a tendência histórica
+   - Use a TENDÊNCIA ${trendToUse} conforme selecionado pelo usuário
+   - ${comparisonMode === 'recent' 
+       ? 'Use os valores de tendencia_recente para definir os indicadores'
+       : 'Use os valores de tendencia_historica para definir os indicadores'}
 
 2. TENDÊNCIA DE GORDURA (fatTrend):
-   - Se gordura DIMINUIU vs exame anterior = "improving" (positivo, verde)
-   - Se gordura AUMENTOU vs exame anterior = "declining" (negativo, vermelho)
+   - Se gordura DIMINUIU = "improving" (positivo, verde)
+   - Se gordura AUMENTOU = "declining" (negativo, vermelho)
    - Se estável = "stable"
-   - USE o valor em tendencia_recente.gordura_trend
+   - USE o valor em tendencia_${comparisonMode === 'recent' ? 'recente' : 'historica'}.gordura_trend
 
 3. TENDÊNCIA DE MÚSCULO (muscleTrend):
-   - Se músculo AUMENTOU vs exame anterior = "improving" (positivo, verde)
-   - Se músculo DIMINUIU vs exame anterior = "declining" (negativo, vermelho)
+   - Se músculo AUMENTOU = "improving" (positivo, verde)
+   - Se músculo DIMINUIU = "declining" (negativo, vermelho)
    - Se estável = "stable"
-   - USE o valor em tendencia_recente.musculo_trend
+   - USE o valor em tendencia_${comparisonMode === 'recent' ? 'recente' : 'historica'}.musculo_trend
 
 4. ANÁLISE TEXTUAL (fatAnalysis, muscleAnalysis):
-   - Mencione AMBAS as comparações: vs exame anterior E vs primeiro exame
-   - Exemplo: "Ganho de +0.4kg de massa muscular em relação ao exame anterior (16/01).
-     No período total desde 19/12, ainda há uma diferença de -0.9kg a recuperar."
+   - Foque na comparação ${comparisonMode === 'recent' ? 'com o exame ANTERIOR' : 'com o PRIMEIRO exame'}
+   - Mencione também a outra perspectiva para contexto
 
 5. ÁGUA CORPORAL (hydrationStatus):
    - O valor "agua_corporal_total" é a ÁGUA CORPORAL TOTAL (NÃO é ingestão diária!)
@@ -251,9 +264,11 @@ ${JSON.stringify(recordsContext, null, 2)}
 === METAS DO USUÁRIO ===
 ${JSON.stringify(goalsContext, null, 2)}
 
-IMPORTANTE: 
-- Use a TENDÊNCIA RECENTE (vs exame anterior) para definir fatTrend e muscleTrend
-- Na análise textual, mencione ambas as comparações (recente e histórica)
+MODO SELECIONADO: ${trendToUse}
+- Use a TENDÊNCIA ${trendToUse} para definir fatTrend e muscleTrend
+- ${comparisonMode === 'recent' 
+    ? 'A análise deve focar na evolução desde o último exame'
+    : 'A análise deve focar no progresso total desde o início do período'}
 - Gere uma análise completa usando a função analyze_body_composition`;
 
     const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
