@@ -53,16 +53,31 @@ serve(async (req) => {
       new Date(b.date).getTime() - new Date(a.date).getTime()
     );
 
-    // Get first (oldest) and last (most recent) records for trend calculation
-    const latestRecord = sortedRecords[0];
-    const oldestRecord = sortedRecords[sortedRecords.length - 1];
+    // Find records with complete bioimpedance data (for proper comparison)
+    const fullBioRecords = sortedRecords.filter(r => 
+      r.body_fat_percentage !== null && r.muscle_mass !== null
+    );
 
-    // Pre-calculate trends to help AI interpret correctly
-    const fatChange = (latestRecord.body_fat_percentage && oldestRecord.body_fat_percentage)
+    // Get records for comparison
+    const latestRecord = fullBioRecords[0] || sortedRecords[0];
+    const previousRecord = fullBioRecords.length > 1 ? fullBioRecords[1] : null;
+    const oldestRecord = fullBioRecords[fullBioRecords.length - 1] || sortedRecords[sortedRecords.length - 1];
+
+    // RECENT TREND: Compare with PREVIOUS bioimpedance exam (most relevant for current progress)
+    const recentFatChange = (latestRecord.body_fat_percentage !== null && previousRecord && previousRecord.body_fat_percentage !== null)
+      ? latestRecord.body_fat_percentage - previousRecord.body_fat_percentage
+      : null;
+    
+    const recentMuscleChange = (latestRecord.muscle_mass !== null && previousRecord && previousRecord.muscle_mass !== null)
+      ? latestRecord.muscle_mass - previousRecord.muscle_mass
+      : null;
+
+    // HISTORIC TREND: Compare with FIRST bioimpedance exam (overall progress)
+    const historicFatChange = (latestRecord.body_fat_percentage !== null && oldestRecord.body_fat_percentage !== null)
       ? latestRecord.body_fat_percentage - oldestRecord.body_fat_percentage
       : null;
     
-    const muscleChange = (latestRecord.muscle_mass && oldestRecord.muscle_mass)
+    const historicMuscleChange = (latestRecord.muscle_mass !== null && oldestRecord.muscle_mass !== null)
       ? latestRecord.muscle_mass - oldestRecord.muscle_mass
       : null;
 
@@ -78,8 +93,6 @@ serve(async (req) => {
       const currentWeightVal = latestRecord.weight;
       const targetWeight = goals.target_weight;
       
-      // For CUT: losing weight (start > target)
-      // For GAIN: gaining weight (target > start)
       if (goals.phase === 'CUT' && startWeight > targetWeight) {
         const totalToLose = startWeight - targetWeight;
         const lostSoFar = startWeight - currentWeightVal;
@@ -91,22 +104,60 @@ serve(async (req) => {
       }
     }
 
-    // Pre-calculated context data
+    // Helper to format trend
+    const formatFatTrend = (change: number | null) => {
+      if (change === null) return 'N/A';
+      if (change < 0) return 'DIMINUIU (improving)';
+      if (change > 0) return 'AUMENTOU (declining)';
+      return 'ESTÁVEL (stable)';
+    };
+
+    const formatMuscleTrend = (change: number | null) => {
+      if (change === null) return 'N/A';
+      if (change > 0) return 'AUMENTOU (improving)';
+      if (change < 0) return 'DIMINUIU (declining)';
+      return 'ESTÁVEL (stable)';
+    };
+
+    // Pre-calculated context data with BOTH recent and historic trends
     const contextData = {
-      peso_inicial: oldestRecord.weight,
+      // Current values
       peso_atual: latestRecord.weight,
-      gordura_inicial: oldestRecord.body_fat_percentage,
       gordura_atual: latestRecord.body_fat_percentage,
-      musculo_inicial: oldestRecord.muscle_mass,
       musculo_atual: latestRecord.muscle_mass,
-      variacao_gordura: fatChange,
-      variacao_musculo: muscleChange,
-      tendencia_gordura: fatChange !== null 
-        ? (fatChange < 0 ? 'DIMINUIU (improving)' : fatChange > 0 ? 'AUMENTOU (declining)' : 'ESTÁVEL (stable)')
-        : 'N/A',
-      tendencia_musculo: muscleChange !== null
-        ? (muscleChange > 0 ? 'AUMENTOU (improving)' : muscleChange < 0 ? 'DIMINUIU (declining)' : 'ESTÁVEL (stable)')
-        : 'N/A',
+      
+      // Previous exam data (for recent comparison)
+      anterior: previousRecord ? {
+        data: previousRecord.date,
+        peso: previousRecord.weight,
+        gordura: previousRecord.body_fat_percentage,
+        musculo: previousRecord.muscle_mass,
+      } : null,
+      
+      // First exam data (for historic comparison)
+      primeiro: {
+        data: oldestRecord.date,
+        peso: oldestRecord.weight,
+        gordura: oldestRecord.body_fat_percentage,
+        musculo: oldestRecord.muscle_mass,
+      },
+      
+      // RECENT TREND (vs previous exam) - USE THIS FOR INDICATORS
+      tendencia_recente: {
+        gordura_variacao: recentFatChange,
+        gordura_trend: formatFatTrend(recentFatChange),
+        musculo_variacao: recentMuscleChange,
+        musculo_trend: formatMuscleTrend(recentMuscleChange),
+      },
+      
+      // HISTORIC TREND (vs first exam) - USE FOR CONTEXT
+      tendencia_historica: {
+        gordura_variacao: historicFatChange,
+        gordura_trend: formatFatTrend(historicFatChange),
+        musculo_variacao: historicMuscleChange,
+        musculo_trend: formatMuscleTrend(historicMuscleChange),
+      },
+      
       agua_corporal_total_litros: latestRecord.body_water,
       recomendacao_agua_diaria: `${waterIntakeMin} a ${waterIntakeMax}L por dia`,
       progresso_meta_calculado: goalProgressPercent !== null ? goalProgressPercent.toFixed(1) + '%' : 'N/A'
@@ -140,64 +191,70 @@ Analise os dados de bioimpedância do usuário e forneça insights personalizado
 
 REGRAS CRÍTICAS DE INTERPRETAÇÃO:
 
-1. TENDÊNCIA DE GORDURA (fatTrend):
-   - Se percentual de gordura DIMINUIU = "improving" (positivo, bom para saúde)
-   - Se percentual de gordura AUMENTOU = "declining" (negativo, ruim)
-   - Se percentual de gordura estável = "stable"
-   - ATENÇÃO: Menos gordura corporal é SEMPRE melhor, independente da fase
-   - USE o valor pré-calculado em tendencia_gordura como referência
+1. TENDÊNCIA PRINCIPAL (para indicadores visuais fatTrend e muscleTrend):
+   - SEMPRE use a TENDÊNCIA RECENTE (comparando com o exame ANTERIOR)
+   - Isso reflete a evolução IMEDIATA e mais relevante para ajustes de dieta/treino
+   - Se não houver exame anterior, use a tendência histórica
 
-2. TENDÊNCIA DE MÚSCULO (muscleTrend):
-   - Se massa muscular AUMENTOU = "improving" (positivo, bom)
-   - Se massa muscular DIMINUIU = "declining" (negativo, ruim)
-   - Se massa muscular estável = "stable"
-   - USE o valor pré-calculado em tendencia_musculo como referência
+2. TENDÊNCIA DE GORDURA (fatTrend):
+   - Se gordura DIMINUIU vs exame anterior = "improving" (positivo, verde)
+   - Se gordura AUMENTOU vs exame anterior = "declining" (negativo, vermelho)
+   - Se estável = "stable"
+   - USE o valor em tendencia_recente.gordura_trend
 
-3. ÁGUA CORPORAL (hydrationStatus):
-   - O valor "agua_corporal_total" é a ÁGUA CORPORAL TOTAL em litros (NÃO é ingestão diária!)
-   - Valor típico: 55-65% do peso corporal (~35-45L para adulto de 60-70kg)
-   - NUNCA recomende "manter acima de 40L" - isso é água corporal, não ingestão!
-   - Para RECOMENDAÇÃO de ingestão diária: use 35-40ml por kg de peso corporal
-   - Exemplo: pessoa de 62kg deve INGERIR ~2.2-2.5L de água POR DIA
+3. TENDÊNCIA DE MÚSCULO (muscleTrend):
+   - Se músculo AUMENTOU vs exame anterior = "improving" (positivo, verde)
+   - Se músculo DIMINUIU vs exame anterior = "declining" (negativo, vermelho)
+   - Se estável = "stable"
+   - USE o valor em tendencia_recente.musculo_trend
+
+4. ANÁLISE TEXTUAL (fatAnalysis, muscleAnalysis):
+   - Mencione AMBAS as comparações: vs exame anterior E vs primeiro exame
+   - Exemplo: "Ganho de +0.4kg de massa muscular em relação ao exame anterior (16/01).
+     No período total desde 19/12, ainda há uma diferença de -0.9kg a recuperar."
+
+5. ÁGUA CORPORAL (hydrationStatus):
+   - O valor "agua_corporal_total" é a ÁGUA CORPORAL TOTAL (NÃO é ingestão diária!)
+   - Para RECOMENDAÇÃO de ingestão diária: use 35-40ml por kg de peso
    - USE o valor em recomendacao_agua_diaria já calculado
 
-4. PROGRESSO DA META (goalProgress):
-   - O peso_alvo é onde o usuário QUER chegar
-   - Compare sempre PESO ATUAL vs PESO ALVO (não peso inicial com peso alvo)
-   - Para CUT: calcule quanto falta perder para chegar ao alvo
-   - Para GANHO: calcule quanto falta ganhar para chegar ao alvo
-   - USE o valor pré-calculado em progresso_meta_calculado como referência
-   - progressPercentage deve refletir o progresso real desde o início até agora
-
-5. RECOMENDAÇÕES:
-   - Sempre use valores de ingestão de água DIÁRIA (2-3L), não água corporal total
-   - Seja específico com números baseados no peso do usuário
+6. PROGRESSO DA META (goalProgress):
+   - Compare PESO ATUAL vs PESO ALVO
+   - USE o valor pré-calculado em progresso_meta_calculado
 
 CONTEXTO DE FASES:
-- CUT: Objetivo é perder gordura (0.25-0.75% do peso/semana é ideal)
-- MANTER: Manutenção/recomposição, foco em força e consistência
-- GANHO: Ganho limpo de massa (0.25-0.5 kg/semana é ideal)`;
+- CUT: Objetivo é perder gordura
+- MANTER: Manutenção/recomposição
+- GANHO: Ganho limpo de massa`;
 
     const userPrompt = `Analise estes dados de bioimpedância e gere insights:
 
-DADOS PRÉ-CALCULADOS (USE ESTES VALORES):
-- Peso: ${contextData.peso_inicial}kg → ${contextData.peso_atual}kg
-- Gordura: ${contextData.gordura_inicial}% → ${contextData.gordura_atual}% (variação: ${contextData.variacao_gordura !== null ? contextData.variacao_gordura.toFixed(1) + '%' : 'N/A'})
-- Tendência gordura: ${contextData.tendencia_gordura}
-- Músculo: ${contextData.musculo_inicial}kg → ${contextData.musculo_atual}kg (variação: ${contextData.variacao_musculo !== null ? contextData.variacao_musculo.toFixed(1) + 'kg' : 'N/A'})
-- Tendência músculo: ${contextData.tendencia_musculo}
-- Água corporal TOTAL: ${contextData.agua_corporal_total_litros}L (isso NÃO é ingestão diária!)
+=== COMPARAÇÃO COM EXAME ANTERIOR (${contextData.anterior?.data || 'N/A'}) ===
+${contextData.anterior ? `
+- Gordura: ${contextData.anterior.gordura}% → ${contextData.gordura_atual}% (${contextData.tendencia_recente.gordura_trend}: ${contextData.tendencia_recente.gordura_variacao !== null ? (contextData.tendencia_recente.gordura_variacao > 0 ? '+' : '') + contextData.tendencia_recente.gordura_variacao.toFixed(1) + '%' : 'N/A'})
+- Músculo: ${contextData.anterior.musculo}kg → ${contextData.musculo_atual}kg (${contextData.tendencia_recente.musculo_trend}: ${contextData.tendencia_recente.musculo_variacao !== null ? (contextData.tendencia_recente.musculo_variacao > 0 ? '+' : '') + contextData.tendencia_recente.musculo_variacao.toFixed(1) + 'kg' : 'N/A'})
+` : 'Sem exame anterior para comparação'}
+
+=== COMPARAÇÃO COM PRIMEIRO EXAME (${contextData.primeiro.data}) ===
+- Gordura: ${contextData.primeiro.gordura}% → ${contextData.gordura_atual}% (${contextData.tendencia_historica.gordura_trend}: ${contextData.tendencia_historica.gordura_variacao !== null ? (contextData.tendencia_historica.gordura_variacao > 0 ? '+' : '') + contextData.tendencia_historica.gordura_variacao.toFixed(1) + '%' : 'N/A'})
+- Músculo: ${contextData.primeiro.musculo}kg → ${contextData.musculo_atual}kg (${contextData.tendencia_historica.musculo_trend}: ${contextData.tendencia_historica.musculo_variacao !== null ? (contextData.tendencia_historica.musculo_variacao > 0 ? '+' : '') + contextData.tendencia_historica.musculo_variacao.toFixed(1) + 'kg' : 'N/A'})
+
+=== DADOS ATUAIS ===
+- Peso atual: ${contextData.peso_atual}kg
+- Água corporal TOTAL: ${contextData.agua_corporal_total_litros}L (NÃO é ingestão diária!)
 - Recomendação de ingestão de água DIÁRIA: ${contextData.recomendacao_agua_diaria}
 - Progresso da meta: ${contextData.progresso_meta_calculado}
 
-HISTÓRICO COMPLETO DE EXAMES (do mais recente ao mais antigo):
+=== HISTÓRICO COMPLETO DE EXAMES ===
 ${JSON.stringify(recordsContext, null, 2)}
 
-METAS DO USUÁRIO:
+=== METAS DO USUÁRIO ===
 ${JSON.stringify(goalsContext, null, 2)}
 
-ATENÇÃO: Use as tendências pré-calculadas acima para definir fatTrend e muscleTrend.
-Gere uma análise completa usando a função analyze_body_composition.`;
+IMPORTANTE: 
+- Use a TENDÊNCIA RECENTE (vs exame anterior) para definir fatTrend e muscleTrend
+- Na análise textual, mencione ambas as comparações (recente e histórica)
+- Gere uma análise completa usando a função analyze_body_composition`;
 
     const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
