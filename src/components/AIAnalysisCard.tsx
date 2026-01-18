@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { 
   Sparkles, 
   RefreshCw, 
@@ -15,10 +16,14 @@ import {
   Info,
   Lightbulb,
   Droplets,
-  Target
+  Target,
+  Clock,
+  Calendar
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+
+type ComparisonMode = 'recent' | 'historic';
 
 interface BodyRecord {
   id: string;
@@ -70,14 +75,17 @@ interface AIAnalysisCardProps {
 const CACHE_KEY = 'bioimpedance_ai_analysis';
 const CACHE_DURATION = 60 * 60 * 1000; // 1 hour
 
+const getCacheKey = (mode: ComparisonMode) => `${CACHE_KEY}_${mode}`;
+
 export function AIAnalysisCard({ records, goals }: AIAnalysisCardProps) {
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [comparisonMode, setComparisonMode] = useState<ComparisonMode>('recent');
 
-  // Check cache on mount
+  // Check cache when mode changes or on mount
   useEffect(() => {
-    const cached = sessionStorage.getItem(CACHE_KEY);
+    const cached = sessionStorage.getItem(getCacheKey(comparisonMode));
     if (cached) {
       try {
         const { data, timestamp, recordCount } = JSON.parse(cached);
@@ -86,12 +94,18 @@ export function AIAnalysisCard({ records, goals }: AIAnalysisCardProps) {
         
         if (!isExpired && !recordsChanged) {
           setAnalysis(data);
+        } else {
+          setAnalysis(null);
+          sessionStorage.removeItem(getCacheKey(comparisonMode));
         }
       } catch {
-        sessionStorage.removeItem(CACHE_KEY);
+        sessionStorage.removeItem(getCacheKey(comparisonMode));
+        setAnalysis(null);
       }
+    } else {
+      setAnalysis(null);
     }
-  }, [records.length]);
+  }, [records.length, comparisonMode]);
 
   const generateAnalysis = async () => {
     if (records.length < 2) {
@@ -104,7 +118,7 @@ export function AIAnalysisCard({ records, goals }: AIAnalysisCardProps) {
 
     try {
       const { data, error: fnError } = await supabase.functions.invoke('analyze-evolution', {
-        body: { records, goals }
+        body: { records, goals, comparisonMode }
       });
 
       if (fnError) {
@@ -117,8 +131,8 @@ export function AIAnalysisCard({ records, goals }: AIAnalysisCardProps) {
 
       setAnalysis(data.analysis);
       
-      // Cache the result
-      sessionStorage.setItem(CACHE_KEY, JSON.stringify({
+      // Cache the result with mode-specific key
+      sessionStorage.setItem(getCacheKey(comparisonMode), JSON.stringify({
         data: data.analysis,
         timestamp: Date.now(),
         recordCount: records.length
@@ -196,19 +210,51 @@ export function AIAnalysisCard({ records, goals }: AIAnalysisCardProps) {
     );
   }
 
+  // Comparison mode toggle component
+  const ComparisonModeToggle = () => (
+    <ToggleGroup 
+      type="single" 
+      value={comparisonMode} 
+      onValueChange={(v) => v && setComparisonMode(v as ComparisonMode)}
+      className="bg-muted/50 p-0.5 rounded-md"
+    >
+      <ToggleGroupItem 
+        value="recent" 
+        size="sm"
+        className="gap-1.5 text-xs data-[state=on]:bg-background data-[state=on]:shadow-sm px-2.5"
+        title="Compara com o exame anterior"
+      >
+        <Clock className="h-3 w-3" />
+        Vs Anterior
+      </ToggleGroupItem>
+      <ToggleGroupItem 
+        value="historic" 
+        size="sm"
+        className="gap-1.5 text-xs data-[state=on]:bg-background data-[state=on]:shadow-sm px-2.5"
+        title="Compara com o primeiro exame"
+      >
+        <Calendar className="h-3 w-3" />
+        Vs Primeiro
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
+
   if (!analysis) {
     return (
       <Card className="border-dashed border-primary/30 bg-gradient-to-br from-primary/5 to-transparent">
         <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Sparkles className="h-5 w-5 text-primary" />
-            Análise Inteligente
-          </CardTitle>
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Sparkles className="h-5 w-5 text-primary" />
+              Análise Inteligente
+            </CardTitle>
+            {canGenerate && <ComparisonModeToggle />}
+          </div>
         </CardHeader>
         <CardContent className="text-center py-6">
           <p className="text-muted-foreground mb-4">
             {canGenerate 
-              ? 'Gere insights personalizados sobre sua evolução corporal baseados nos seus exames de bioimpedância.'
+              ? `Gere insights personalizados comparando ${comparisonMode === 'recent' ? 'com o exame anterior' : 'com o primeiro exame'}.`
               : 'Adicione pelo menos 2 exames para gerar análise inteligente.'
             }
           </p>
@@ -231,20 +277,23 @@ export function AIAnalysisCard({ records, goals }: AIAnalysisCardProps) {
   return (
     <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-transparent">
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <CardTitle className="flex items-center gap-2 text-lg">
             <Sparkles className="h-5 w-5 text-primary" />
             Análise Inteligente
           </CardTitle>
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            onClick={generateAnalysis}
-            className="gap-1.5 text-muted-foreground hover:text-foreground"
-          >
-            <RefreshCw className="h-4 w-4" />
-            Atualizar
-          </Button>
+          <div className="flex items-center gap-2">
+            <ComparisonModeToggle />
+            <Button 
+              variant="ghost" 
+              size="icon"
+              onClick={generateAnalysis}
+              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+              title="Atualizar análise"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-5">
