@@ -59,10 +59,9 @@ export function WeightProjectionChart({
     const isGaining = targetWeight > currentWeight;
     const weightDiff = Math.abs(targetWeight - currentWeight);
     
-    // Se a diferença é muito pequena (< 0.3kg), considerar como manutenção
-    if (weightDiff < 0.3) {
-      return 0;
-    }
+    // CORREÇÃO: Remover threshold de 0.3kg que causava weeklyChange = 0
+    // Usar taxa mínima proporcional quando próximo da meta
+    const minWeeklyChange = 0.05; // 50g/semana mínimo
     
     // Se tem TDEE configurado, usar para cálculo baseado em calorias
     if (config?.use_tdee_based_targets && config.tdee) {
@@ -71,18 +70,24 @@ export function WeightProjectionChart({
         const surplusPercentage = 0.10;
         const dailySurplus = config.tdee * surplusPercentage;
         const weeklySurplus = dailySurplus * 7;
-        return weeklySurplus / 7700; // Positivo para ganho
+        const calculatedChange = weeklySurplus / 7700;
+        // Garantir taxa mínima se muito próximo da meta
+        return weightDiff < 0.3 ? minWeeklyChange : calculatedChange;
       } else {
         // Para perda: usar deficit_percentage configurado
-        // CORREÇÃO: deficit_percentage já está em decimal (0.225 = 22.5%)
         const deficitPct = config.deficit_percentage || 0.20;
         const dailyDeficit = config.tdee * deficitPct;
         const weeklyDeficit = dailyDeficit * 7;
-        return -(weeklyDeficit / 7700); // Negativo para perda
+        const calculatedChange = -(weeklyDeficit / 7700);
+        // Garantir taxa mínima se muito próximo da meta
+        return weightDiff < 0.3 ? -minWeeklyChange : calculatedChange;
       }
     }
     
     // Fallback padrão baseado na direção
+    if (weightDiff < 0.3) {
+      return isGaining ? minWeeklyChange : -minWeeklyChange;
+    }
     return isGaining ? 0.25 : -0.5;
   }, [config, targetWeight, currentWeight]);
 
@@ -163,35 +168,41 @@ export function WeightProjectionChart({
     });
   }, [projectionData, actualRecords]);
 
-  // Generate monthly checkpoints
+  // Generate monthly checkpoints - CORREÇÃO: Calcular peso diretamente
   const monthlyCheckpoints = useMemo((): MonthlyCheckpoint[] => {
     const checkpoints: MonthlyCheckpoint[] = [];
     const today = new Date();
     let currentMonth = startOfMonth(addMonths(today, 1));
+    const isGaining = targetWeight > currentWeight;
     
     // Get up to 6 monthly checkpoints
     for (let i = 0; i < 6; i++) {
       const weeksFromNow = differenceInWeeks(currentMonth, today);
-      const projectedPoint = projectionData.find(p => p.week >= weeksFromNow);
+      const isPast = isBefore(currentMonth, today);
       
-      if (projectedPoint) {
-        const isPast = isBefore(currentMonth, today);
-        const isNext = !isPast && checkpoints.every(c => c.isPast || isBefore(currentMonth, c.date));
-        
-        checkpoints.push({
-          date: currentMonth,
-          dateLabel: format(currentMonth, 'MMM/yy', { locale: ptBR }),
-          projected: projectedPoint.projected,
-          isPast,
-          isNext: checkpoints.length === 0,
-        });
+      // CORREÇÃO: Calcular peso projetado diretamente
+      let projectedWeight = currentWeight + (weeklyChange * weeksFromNow);
+      
+      // Limitar ao peso alvo (não ultrapassar meta)
+      if (isGaining) {
+        projectedWeight = Math.min(projectedWeight, targetWeight);
+      } else {
+        projectedWeight = Math.max(projectedWeight, targetWeight);
       }
+      
+      checkpoints.push({
+        date: currentMonth,
+        dateLabel: format(currentMonth, 'MMM/yy', { locale: ptBR }),
+        projected: Number(projectedWeight.toFixed(1)),
+        isPast,
+        isNext: checkpoints.length === 0,
+      });
       
       currentMonth = addMonths(currentMonth, 1);
     }
     
     return checkpoints;
-  }, [projectionData]);
+  }, [currentWeight, targetWeight, weeklyChange]);
 
   // Deadline analysis
   const deadlineAnalysis = useMemo(() => {
