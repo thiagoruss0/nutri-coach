@@ -138,10 +138,60 @@ export function useWeeklyCheckin() {
     return startWeight + (weeklyChange * weeksElapsed);
   };
 
-  // Determine pace status based on deviation
-  const determinePaceStatus = (expected: number, actual: number): PaceStatus => {
-    const deviation = actual - expected;
+  // Calculate smart expected weight considering proximity to goal
+  const calculateSmartExpectedWeight = (baseWeight: number, startDate: Date, targetDate: Date): number => {
+    const targetWeight = config?.target_weight;
     const isGaining = config?.goal === 'GANHO';
+    
+    // Se não tem meta definida, usar cálculo padrão
+    if (!targetWeight) {
+      return calculateExpectedWeight(baseWeight, startDate, targetDate);
+    }
+    
+    const standardExpected = calculateExpectedWeight(baseWeight, startDate, targetDate);
+    
+    // Para GANHO: se o peso esperado ultrapassou a meta, usar a meta
+    if (isGaining && standardExpected > targetWeight) {
+      return targetWeight;
+    }
+    
+    // Para CUT: se o peso esperado ficou abaixo da meta, usar a meta
+    if (!isGaining && standardExpected < targetWeight) {
+      return targetWeight;
+    }
+    
+    return standardExpected;
+  };
+
+  // Determine pace status based on deviation AND proximity to goal
+  const determinePaceStatus = (expected: number, actual: number): PaceStatus => {
+    const isGaining = config?.goal === 'GANHO';
+    const targetWeight = config?.target_weight;
+    
+    // REGRA ESPECIAL: Se está muito próximo da meta, ser mais leniente
+    if (targetWeight) {
+      const distanceToGoal = Math.abs(targetWeight - actual);
+      
+      // Praticamente atingiu a meta (dentro de 0.3kg)!
+      if (distanceToGoal <= 0.3) {
+        return 'on_track';
+      }
+      
+      // Muito próximo da meta (dentro de 0.5kg) - ser mais leniente
+      if (distanceToGoal <= 0.5) {
+        // Para GANHO: se está abaixo da meta mas próximo
+        if (isGaining && actual < targetWeight) {
+          return 'on_track';
+        }
+        // Para CUT: se está acima da meta mas próximo
+        if (!isGaining && actual > targetWeight) {
+          return 'on_track';
+        }
+      }
+    }
+    
+    // Lógica padrão baseada em desvio
+    const deviation = actual - expected;
     
     if (isGaining) {
       if (deviation >= 0.3) return 'ahead';
@@ -198,7 +248,7 @@ export function useWeeklyCheckin() {
 
     // Calculate expected weight - usar peso do último checkin ou peso inicial correto
     const baseWeight = lastCheckin?.actual_weight || startWeight;
-    const expectedWeight = calculateExpectedWeight(
+    const expectedWeight = calculateSmartExpectedWeight(
       baseWeight,
       startDate,
       today

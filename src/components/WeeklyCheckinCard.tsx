@@ -28,40 +28,58 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 
+// Descrições dinâmicas baseadas no objetivo
+const getStatusDescription = (status: PaceStatus, isGaining: boolean): string => {
+  const descriptions: Record<PaceStatus, { gain: string; cut: string }> = {
+    ahead: {
+      gain: 'Você está ganhando peso mais rápido que o esperado',
+      cut: 'Você está perdendo peso mais rápido que o esperado',
+    },
+    on_track: {
+      gain: 'Seu ganho de peso está alinhado com a meta',
+      cut: 'Seu progresso está alinhado com a projeção',
+    },
+    behind: {
+      gain: 'Você está ganhando peso mais devagar que o esperado',
+      cut: 'Você está perdendo peso mais devagar que o esperado',
+    },
+    significantly_behind: {
+      gain: 'Você está ganhando peso significativamente mais devagar',
+      cut: 'Você está significativamente atrás do ritmo',
+    },
+  };
+  return descriptions[status][isGaining ? 'gain' : 'cut'];
+};
+
 const paceStatusConfig: Record<PaceStatus, {
   label: string;
   color: string;
   bgColor: string;
   icon: React.ElementType;
-  description: string;
 }> = {
   ahead: {
     label: 'Acima do ritmo',
     color: 'text-success',
     bgColor: 'bg-success/10 border-success/30',
     icon: TrendingUp,
-    description: 'Você está perdendo peso mais rápido que o esperado',
   },
   on_track: {
     label: 'No ritmo',
     color: 'text-primary',
     bgColor: 'bg-primary/10 border-primary/30',
     icon: Target,
-    description: 'Seu progresso está alinhado com a projeção',
   },
   behind: {
     label: 'Abaixo do ritmo',
     color: 'text-warning',
     bgColor: 'bg-warning/10 border-warning/30',
     icon: TrendingDown,
-    description: 'Você está um pouco atrás do ritmo esperado',
   },
   significantly_behind: {
     label: 'Muito atrás',
     color: 'text-destructive',
     bgColor: 'bg-destructive/10 border-destructive/30',
     icon: AlertCircle,
-    description: 'Você está significativamente atrás do ritmo',
   },
 };
 
@@ -140,6 +158,23 @@ export function WeeklyCheckinCard() {
           </div>
         </div>
 
+        {/* Near Goal Message */}
+        {config.target_weight && analysis.actualWeight && 
+          Math.abs(config.target_weight - analysis.actualWeight) <= 0.5 && (
+          <div className="p-3 rounded-lg border border-success/50 bg-success/10">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-success" />
+              <div>
+                <p className="font-medium text-success">Quase na meta!</p>
+                <p className="text-sm text-muted-foreground">
+                  Você está a apenas {Math.abs(config.target_weight - analysis.actualWeight).toFixed(1)} kg 
+                  do seu objetivo de {config.target_weight} kg
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Deviation */}
         <div className={cn(
           "p-3 rounded-lg border",
@@ -149,7 +184,7 @@ export function WeeklyCheckinCard() {
             <div className="flex items-center gap-2">
               <StatusIcon className={cn("w-5 h-5", statusConfig.color)} />
               <div>
-                <p className="font-medium">{statusConfig.description}</p>
+                <p className="font-medium">{getStatusDescription(analysis.paceStatus, isGaining)}</p>
                 <p className="text-sm text-muted-foreground">
                   Desvio: {analysis.deviation > 0 ? '+' : ''}{analysis.deviation.toFixed(2)} kg 
                   ({analysis.deviationPercentage > 0 ? '+' : ''}{analysis.deviationPercentage.toFixed(1)}%)
@@ -159,8 +194,8 @@ export function WeeklyCheckinCard() {
           </div>
         </div>
 
-        {/* Adjustment Suggestion */}
-        {hasAdjustment && (
+        {/* Adjustment Suggestion - Only for CUT or when using TDEE */}
+        {hasAdjustment && config.use_tdee_based_targets && (
           <div className="p-4 rounded-lg border border-dashed border-primary/50 bg-primary/5">
             <div className="flex items-start gap-3">
               <Zap className="w-5 h-5 text-primary mt-0.5" />
@@ -168,28 +203,38 @@ export function WeeklyCheckinCard() {
                 <div>
                   <p className="font-medium text-primary">Sugestão de Ajuste</p>
                   <p className="text-sm text-muted-foreground">
-                    {analysis.paceStatus === 'ahead' 
-                      ? 'Reduzir' 
-                      : 'Aumentar'} déficit de{' '}
-                    <span className="font-medium">{formatDeficit(config.deficit_percentage || 0)}</span>
-                    {' '}para{' '}
-                    <span className="font-medium">{formatDeficit(analysis.newDeficitPercentage)}</span>
+                    {isGaining ? (
+                      // Para GANHO
+                      analysis.paceStatus === 'ahead' 
+                        ? 'Você pode manter ou reduzir levemente as calorias'
+                        : 'Considere aumentar as calorias para acelerar o ganho'
+                    ) : (
+                      // Para CUT
+                      <>
+                        {analysis.paceStatus === 'ahead' ? 'Reduzir' : 'Aumentar'} déficit de{' '}
+                        <span className="font-medium">{formatDeficit(config.deficit_percentage || 0)}</span>
+                        {' '}para{' '}
+                        <span className="font-medium">{formatDeficit(analysis.newDeficitPercentage)}</span>
+                      </>
+                    )}
                   </p>
                 </div>
                 
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id="apply-adjustment"
-                    checked={applyAdjustment}
-                    onCheckedChange={(checked) => setApplyAdjustment(checked === true)}
-                  />
-                  <label 
-                    htmlFor="apply-adjustment" 
-                    className="text-sm cursor-pointer"
-                  >
-                    Aplicar ajuste automaticamente
-                  </label>
-                </div>
+                {!isGaining && (
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="apply-adjustment"
+                      checked={applyAdjustment}
+                      onCheckedChange={(checked) => setApplyAdjustment(checked === true)}
+                    />
+                    <label 
+                      htmlFor="apply-adjustment" 
+                      className="text-sm cursor-pointer"
+                    >
+                      Aplicar ajuste automaticamente
+                    </label>
+                  </div>
+                )}
               </div>
             </div>
           </div>
