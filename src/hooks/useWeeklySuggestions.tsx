@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { useUserConfiguration, Phase } from './useUserConfiguration';
-import { subDays, format, differenceInWeeks } from 'date-fns';
+import { subDays, format, differenceInWeeks, parseISO } from 'date-fns';
 import { createLogger } from '@/utils/logger';
 
 const log = createLogger('WeeklySuggestions');
@@ -105,8 +105,8 @@ export function useWeeklySuggestions() {
       );
 
       // Count training days completed
-      const trainingDaysCompleted = Object.keys(mealsByDate).filter(date => {
-        const dayOfWeek = new Date(date).getDay();
+      const trainingDaysCompleted = Object.keys(mealsByDate).filter(dateStr => {
+        const dayOfWeek = parseISO(dateStr).getDay();
         return config.training_days.includes(dayOfWeek);
       }).length;
 

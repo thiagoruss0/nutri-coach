@@ -4,9 +4,7 @@ import { MacroProgressBar } from './MacroProgressBar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Flame, Target, TrendingUp, RefreshCw, AlertCircle, Scale, Activity } from 'lucide-react';
-import { formatPtBR } from '@/utils/dateUtils';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { formatLocalDate } from '@/hooks/useLocalDate';
 
 interface DailyOverviewProps {
   date: string;
@@ -58,7 +56,7 @@ export function DailyOverview({ date, consumedMealsData }: DailyOverviewProps) {
     ? (totalConsumed.calories / dailyTargets.calories) * 100 
     : 0;
 
-  const formattedDate = formatPtBR(date, "EEEE, d 'de' MMMM");
+  const formattedDate = formatLocalDate(date, "EEEE, d 'de' MMMM");
 
   return (
     <div className="space-y-6">
@@ -87,7 +85,7 @@ export function DailyOverview({ date, consumedMealsData }: DailyOverviewProps) {
               {config.weight_source === 'evolution' ? 'Evolução' : 'Bioimpedância'}
               {config.weight_synced_at && (
                 <span className="opacity-70">
-                  · {format(new Date(config.weight_synced_at), "dd/MM", { locale: ptBR })}
+                  · {formatLocalDate(config.weight_synced_at, "dd/MM")}
                 </span>
               )}
             </span>

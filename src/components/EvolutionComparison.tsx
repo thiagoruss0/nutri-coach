@@ -3,8 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ArrowLeftRight, TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { formatLocalDate } from '@/hooks/useLocalDate';
 import { cn } from '@/lib/utils';
 
 interface BodyEvolution {
@@ -101,9 +100,7 @@ export function EvolutionComparison({ records }: EvolutionComparisonProps) {
   const record1 = records.find(r => r.date === date1);
   const record2 = records.find(r => r.date === date2);
 
-  const formatDateLabel = (dateStr: string) => {
-    return format(new Date(dateStr), "dd/MM/yyyy", { locale: ptBR });
-  };
+  const formatDateLabel = (dateStr: string) => formatLocalDate(dateStr, "dd/MM/yyyy");
 
   return (
     <Card>

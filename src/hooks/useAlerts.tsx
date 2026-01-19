@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useUserConfiguration, Phase } from './useUserConfiguration';
+import { parseLocalDate } from './useLocalDate';
 
 export type AlertLevel = 'ok' | 'warning' | 'danger' | 'success';
 export type AlertType = 'carbs_low' | 'protein_low' | 'calories_low' | 'calories_high' | 'training_day_carbs' | 'goal_progress';
@@ -55,7 +56,7 @@ export function useAlerts({ date, totalConsumed }: UseAlertsParams) {
 
     const alertList: Alert[] = [];
     const phase = config.goal;
-    const trainingDay = isTrainingDay(new Date(date));
+    const trainingDay = isTrainingDay(parseLocalDate(date));
 
     // Calculate ratios
     const carbsRatio = dailyTargets.carbs > 0 ? totalConsumed.carbs / dailyTargets.carbs : 0;

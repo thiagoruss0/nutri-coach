@@ -21,6 +21,7 @@ import {
 import { MonthlyReport, AIHighlight } from '@/hooks/useMonthlyReports';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { formatLocalDate } from '@/hooks/useLocalDate';
 import { useState, useRef } from 'react';
 import { usePDFExport } from '@/hooks/usePDFExport';
 import { MonthlyReportPDF } from './MonthlyReportPDF';
@@ -106,7 +107,7 @@ export function MonthlyReportCard({ report, expanded: initialExpanded = false }:
             <div>
               <CardTitle className="capitalize">{monthLabel}</CardTitle>
               <CardDescription>
-                Gerado em {format(new Date(report.generated_at), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
+                Gerado em {formatLocalDate(report.generated_at, "dd/MM/yyyy 'às' HH:mm")}
               </CardDescription>
             </div>
           </div>

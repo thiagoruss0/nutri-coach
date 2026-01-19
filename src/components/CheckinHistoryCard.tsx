@@ -2,8 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useWeeklyCheckin, PaceStatus } from '@/hooks/useWeeklyCheckin';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { formatLocalDate } from '@/hooks/useLocalDate';
 import { 
   History, 
   TrendingUp, 
@@ -75,7 +74,7 @@ export function CheckinHistoryCard() {
                   </div>
                   <div>
                     <p className="font-medium text-sm">
-                      {format(new Date(checkin.week_start), 'dd MMM', { locale: ptBR })} - {format(new Date(checkin.week_end), 'dd MMM', { locale: ptBR })}
+                      {formatLocalDate(checkin.week_start, 'dd MMM')} - {formatLocalDate(checkin.week_end, 'dd MMM')}
                     </p>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <span>Esperado: {checkin.expected_weight.toFixed(1)}kg</span>
