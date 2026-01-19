@@ -3,8 +3,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Scale, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Target } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
-import { format, differenceInDays, parseISO } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { differenceInDays, parseISO } from 'date-fns';
+import { formatLocalDate, parseLocalDate } from '@/hooks/useLocalDate';
 import { useUserConfiguration, Phase } from '@/hooks/useUserConfiguration';
 import { cn } from '@/lib/utils';
 
@@ -42,7 +42,7 @@ export function WeightTrendChart({ records }: WeightTrendChartProps) {
 
     // Sort records by date
     const sortedRecords = [...records].sort((a, b) => 
-      new Date(a.date).getTime() - new Date(b.date).getTime()
+      parseLocalDate(a.date).getTime() - parseLocalDate(b.date).getTime()
     );
 
     const firstRecord = sortedRecords[0];
@@ -96,7 +96,7 @@ export function WeightTrendChart({ records }: WeightTrendChartProps) {
       const maxExpected = firstRecord.weight + (firstRecord.weight * expectedRates.max / 100) * weeksFromStart;
 
       return {
-        date: format(recordDate, 'dd/MM', { locale: ptBR }),
+        date: formatLocalDate(record.date, 'dd/MM'),
         fullDate: record.date,
         weight: record.weight,
         expected: Number(expectedAtPoint.toFixed(1)),

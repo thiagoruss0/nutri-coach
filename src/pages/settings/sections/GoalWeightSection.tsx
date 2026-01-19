@@ -2,8 +2,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Target, RefreshCw, Clock } from 'lucide-react';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { formatLocalDate } from '@/hooks/useLocalDate';
 import { cn } from '@/lib/utils';
 import { Phase, UserConfiguration } from '@/hooks/useUserConfiguration';
 
@@ -97,7 +96,7 @@ export function GoalWeightSection({
           {config?.weight_synced_at && config.weight_source !== 'manual' && (
             <p className="text-xs text-muted-foreground flex items-center gap-1">
               <Clock className="w-3 h-3" />
-              Sincronizado em {format(new Date(config.weight_synced_at), "dd/MM 'às' HH:mm", { locale: ptBR })}
+              Sincronizado em {formatLocalDate(config.weight_synced_at, "dd/MM 'às' HH:mm")}
             </p>
           )}
         </div>
