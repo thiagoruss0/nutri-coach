@@ -1,7 +1,6 @@
 import { forwardRef } from 'react';
 import { MonthlyReport, AIHighlight } from '@/hooks/useMonthlyReports';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { formatLocalDate } from '@/hooks/useLocalDate';
 import { PDFLineChart, PDFMacroDistribution, PDFCalorieTrend } from './PDFCharts';
 
 interface MonthlyReportPDFProps {
@@ -234,8 +233,7 @@ const pdfStyles = {
 
 export const MonthlyReportPDF = forwardRef<HTMLDivElement, MonthlyReportPDFProps>(
   ({ report }, ref) => {
-    const reportDate = new Date(report.report_month);
-    const monthLabel = format(reportDate, "MMMM 'de' yyyy", { locale: ptBR });
+    const monthLabel = formatLocalDate(report.report_month, "MMMM 'de' yyyy");
 
     const getHighlightStyle = (type: AIHighlight['type']) => {
       switch (type) {
@@ -268,7 +266,7 @@ export const MonthlyReportPDF = forwardRef<HTMLDivElement, MonthlyReportPDFProps
           <div style={pdfStyles.headerLeft}>
             <h1 style={pdfStyles.title}>Relatório Mensal - {monthLabel}</h1>
             <p style={pdfStyles.subtitle}>
-              Seu Progresso Personalizado • Gerado em {format(new Date(report.generated_at), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}
+              Seu Progresso Personalizado • Gerado em {formatLocalDate(report.generated_at, "dd 'de' MMMM 'de' yyyy")}
             </p>
           </div>
           {report.pace_status && (
@@ -370,7 +368,7 @@ export const MonthlyReportPDF = forwardRef<HTMLDivElement, MonthlyReportPDFProps
               <h3 style={pdfStyles.sectionTitle}>📉 Evolução de Peso no Mês</h3>
               <PDFLineChart
                 data={report.daily_weight_data.map(d => ({
-                  date: format(new Date(d.date), 'dd/MM'),
+                  date: formatLocalDate(d.date, 'dd/MM'),
                   value: d.weight
                 }))}
                 color="#3b82f6"
@@ -405,7 +403,7 @@ export const MonthlyReportPDF = forwardRef<HTMLDivElement, MonthlyReportPDFProps
               <div style={{ ...pdfStyles.checkinBadges, marginTop: '6px' }}>
                 {report.deficit_adjustments.map((adj, index) => (
                   <span key={index} style={pdfStyles.adjustmentBadge}>
-                    {format(new Date(adj.date), 'dd/MM')}: {adj.from.toFixed(0)}% → {adj.to.toFixed(0)}%
+                    {formatLocalDate(adj.date, 'dd/MM')}: {adj.from.toFixed(0)}% → {adj.to.toFixed(0)}%
                   </span>
                 ))}
               </div>
@@ -455,7 +453,7 @@ export const MonthlyReportPDF = forwardRef<HTMLDivElement, MonthlyReportPDFProps
               <h3 style={pdfStyles.sectionTitle}>📊 Evolução de Calorias no Mês</h3>
               <PDFCalorieTrend
                 data={report.daily_nutrition_data.map(d => ({
-                  date: format(new Date(d.date), 'dd/MM'),
+                  date: formatLocalDate(d.date, 'dd/MM'),
                   calories: d.calories
                 }))}
                 width={520}
@@ -526,7 +524,7 @@ export const MonthlyReportPDF = forwardRef<HTMLDivElement, MonthlyReportPDFProps
         {/* Footer */}
         <div style={pdfStyles.footer}>
           <p style={{ margin: 0 }}>
-            Relatório gerado automaticamente • {format(new Date(), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
+            Relatório gerado automaticamente • {formatLocalDate(new Date(), "dd/MM/yyyy 'às' HH:mm")}
           </p>
         </div>
       </div>
