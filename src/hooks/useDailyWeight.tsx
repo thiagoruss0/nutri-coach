@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useUserConfiguration } from '@/hooks/useUserConfiguration';
 import { toast } from 'sonner';
 import { createLogger } from '@/utils/logger';
+import { useEffect, useRef } from 'react';
 
 const log = createLogger('DailyWeight');
 
@@ -145,9 +146,18 @@ export function useDailyWeight(selectedDate?: string): UseDailyWeightReturn {
 
       if (error) throw error;
 
-      // Sincronizar current_weight apenas se for a data de hoje
-      if (targetDate === today) {
-        await syncCurrentWeight(weight, today, 'evolution');
+      // Buscar o registro mais recente para comparar
+      const { data: latestRecord } = await supabase
+        .from('body_evolution')
+        .select('date, weight')
+        .eq('user_id', user.id)
+        .order('date', { ascending: false })
+        .limit(1)
+        .single();
+
+      // Sincronizar current_weight SOMENTE se o registro salvo for o mais recente
+      if (latestRecord && latestRecord.date === targetDate) {
+        await syncCurrentWeight(weight, targetDate, 'evolution');
       }
     },
     onSuccess: () => {
@@ -178,6 +188,27 @@ export function useDailyWeight(selectedDate?: string): UseDailyWeightReturn {
   const distanceToGoal = config?.target_weight && currentWeight
     ? Number((config.target_weight - currentWeight).toFixed(1))
     : null;
+
+  // Hook de sincronização inicial - garante que current_weight esteja atualizado
+  const hasSyncedRef = useRef(false);
+  useEffect(() => {
+    const syncInitialWeight = async () => {
+      if (!lastRecord || !config || hasSyncedRef.current) return;
+      
+      // Se o último registro for diferente do config.current_weight, sincronizar
+      if (lastRecord.weight !== config.current_weight) {
+        log.debug('Sincronizando current_weight inicial:', {
+          lastRecordWeight: lastRecord.weight,
+          configWeight: config.current_weight,
+          lastRecordDate: lastRecord.date,
+        });
+        hasSyncedRef.current = true;
+        await syncCurrentWeight(lastRecord.weight, lastRecord.date, 'evolution');
+      }
+    };
+    
+    syncInitialWeight();
+  }, [lastRecord?.weight, lastRecord?.date, config?.current_weight, syncCurrentWeight]);
 
   return {
     selectedDateRecord,
