@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { Scale, CheckCircle, Loader2, TrendingDown, TrendingUp, Target } from 'lucide-react';
-import { LineChart, Line, ResponsiveContainer, YAxis, Tooltip } from 'recharts';
+import { Scale, CheckCircle, Loader2, TrendingDown, TrendingUp, Target, RefreshCcw, Clock, AlertTriangle } from 'lucide-react';
+import { LineChart, Line, ResponsiveContainer, YAxis, Tooltip as RechartsTooltip } from 'recharts';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useDailyWeight } from '@/hooks/useDailyWeight';
 import { useUserConfiguration } from '@/hooks/useUserConfiguration';
 import { useConfetti } from '@/hooks/useConfetti';
@@ -29,7 +30,10 @@ export function QuickWeightCard({ selectedDate }: QuickWeightCardProps) {
     hasLoggedSelectedDate, 
     saveWeight, 
     isSaving,
-    isLoading 
+    isLoading,
+    syncInfo,
+    forceSync,
+    isSyncing 
   } = useDailyWeight(selectedDate);
   
   const { config } = useUserConfiguration();
@@ -137,6 +141,88 @@ export function QuickWeightCard({ selectedDate }: QuickWeightCardProps) {
     return null;
   };
 
+  // Sync indicator component
+  const SyncIndicator = () => {
+    if (!syncInfo.lastSyncedAt && !syncInfo.isOutOfSync) return null;
+    
+    const syncDate = syncInfo.lastSyncedAt ? new Date(syncInfo.lastSyncedAt) : null;
+    const formattedDate = syncDate ? format(syncDate, "dd/MM 'às' HH:mm", { locale: ptBR }) : null;
+    const sourceLabel = syncInfo.syncSource === 'evolution' 
+      ? 'Evolução' 
+      : syncInfo.syncSource === 'bioimpedance'
+      ? 'Bioimpedância'
+      : 'Manual';
+    
+    return (
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className={cn(
+              "flex items-center gap-1 text-xs px-2 py-0.5 rounded-md cursor-help",
+              syncInfo.isOutOfSync 
+                ? "bg-warning/10 text-warning" 
+                : "bg-muted text-muted-foreground"
+            )}>
+              {syncInfo.isOutOfSync ? (
+                <AlertTriangle className="w-3 h-3" />
+              ) : (
+                <Clock className="w-3 h-3" />
+              )}
+              <span>
+                {syncInfo.isOutOfSync 
+                  ? 'Desatualizado' 
+                  : syncDate 
+                    ? `Sync: ${format(syncDate, "dd/MM", { locale: ptBR })}`
+                    : 'Sincronizado'}
+              </span>
+            </div>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="max-w-xs">
+            <div className="space-y-1">
+              <p className="font-medium">Sincronização de Peso</p>
+              <p className="text-muted-foreground text-xs">
+                {syncInfo.isOutOfSync ? (
+                  <>
+                    O peso atual ({config?.current_weight?.toFixed(1)}kg) está diferente 
+                    do último registro ({lastRecord?.weight?.toFixed(1)}kg)
+                  </>
+                ) : (
+                  <>
+                    {formattedDate 
+                      ? `Atualizado via ${sourceLabel} em ${formattedDate}`
+                      : 'Peso sincronizado com o último registro'}
+                  </>
+                )}
+              </p>
+            </div>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+  };
+
+  // Sync button component
+  const SyncButton = () => {
+    if (!syncInfo.isOutOfSync) return null;
+    
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={forceSync}
+        disabled={isSyncing}
+        className="h-6 px-2 text-xs gap-1"
+      >
+        {isSyncing ? (
+          <Loader2 className="w-3 h-3 animate-spin" />
+        ) : (
+          <RefreshCcw className="w-3 h-3" />
+        )}
+        Sincronizar
+      </Button>
+    );
+  };
+
   if (isLoading) {
     return (
       <Card>
@@ -157,8 +243,8 @@ export function QuickWeightCard({ selectedDate }: QuickWeightCardProps) {
       <CardContent className="py-4">
         <div className="flex flex-col gap-4">
           {/* Header */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Scale className="w-5 h-5 text-primary" />
               <span className="font-medium">Peso Diário</span>
               {hasLoggedSelectedDate && (
@@ -167,6 +253,8 @@ export function QuickWeightCard({ selectedDate }: QuickWeightCardProps) {
                   Registrado
                 </Badge>
               )}
+              <SyncIndicator />
+              <SyncButton />
             </div>
             {displayDate && (
               <span className="text-sm text-muted-foreground">
@@ -213,7 +301,7 @@ export function QuickWeightCard({ selectedDate }: QuickWeightCardProps) {
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={sparklineData}>
                     <YAxis domain={['dataMin - 0.5', 'dataMax + 0.5']} hide />
-                    <Tooltip content={<SparklineTooltip />} />
+                    <RechartsTooltip content={<SparklineTooltip />} />
                     <Line
                       type="monotone"
                       dataKey="weight"

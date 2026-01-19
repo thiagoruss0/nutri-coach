@@ -548,7 +548,55 @@ export function useUserConfiguration() {
     }
   };
 
-  return { 
+  // Force sync current weight (bypasses timestamp check)
+  const forceSyncWeight = async (
+    newWeight: number, 
+    recordDate: string,
+    source: 'evolution' | 'bioimpedance' = 'evolution'
+  ) => {
+    if (!user) return;
+    
+    const recordTimestamp = new Date(recordDate).toISOString();
+    const previousWeight = config?.current_weight;
+    
+    try {
+      log.log('forceSyncWeight called:', { newWeight, recordDate: recordTimestamp, source });
+      
+      // Forced update - bypasses timestamp check
+      const { data, error: syncError } = await supabase
+        .from('user_configurations')
+        .update({
+          current_weight: newWeight,
+          weight_source: source,
+          weight_synced_at: recordTimestamp,
+        })
+        .eq('user_id', user.id)
+        .select()
+        .single();
+
+      if (syncError) throw syncError;
+
+      log.log('forceSyncWeight success:', { updatedWeight: data.current_weight });
+
+      // Update cache
+      queryClient.setQueryData([USER_CONFIG_QUERY_KEY, user.id], data as UserConfiguration);
+      queryClient.invalidateQueries({ queryKey: [USER_CONFIG_QUERY_KEY] });
+      
+      toast.success('Peso sincronizado manualmente', {
+        description: previousWeight 
+          ? `${previousWeight} kg → ${newWeight} kg`
+          : `Atualizado para ${newWeight} kg`,
+      });
+      
+      return data;
+    } catch (err) {
+      log.error('forceSyncWeight failed:', err);
+      toast.error('Erro ao sincronizar peso');
+      throw err;
+    }
+  };
+
+  return {
     config: config ?? null, 
     loading, 
     error,
@@ -566,6 +614,7 @@ export function useUserConfiguration() {
     disableTDEE,
     updateDeficitPercentage,
     syncCurrentWeight,
+    forceSyncWeight,
     refetch 
   };
 }

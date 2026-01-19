@@ -5,13 +5,20 @@ import { useAuth } from '@/hooks/useAuth';
 import { useUserConfiguration } from '@/hooks/useUserConfiguration';
 import { toast } from 'sonner';
 import { createLogger } from '@/utils/logger';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 
 const log = createLogger('DailyWeight');
 
 interface WeightRecord {
   weight: number;
   date: string;
+}
+
+export interface SyncInfo {
+  lastSyncedAt: string | null;
+  syncSource: 'evolution' | 'bioimpedance' | 'manual' | null;
+  currentConfigWeight: number | null;
+  isOutOfSync: boolean;
 }
 
 interface UseDailyWeightReturn {
@@ -25,14 +32,18 @@ interface UseDailyWeightReturn {
   saveWeight: (weight: number) => Promise<void>;
   isSaving: boolean;
   isLoading: boolean;
+  syncInfo: SyncInfo;
+  forceSync: () => Promise<void>;
+  isSyncing: boolean;
 }
 
 export function useDailyWeight(selectedDate?: string): UseDailyWeightReturn {
   const { user } = useAuth();
-  const { config, syncCurrentWeight } = useUserConfiguration();
+  const { config, syncCurrentWeight, forceSyncWeight } = useUserConfiguration();
   const queryClient = useQueryClient();
   const today = format(new Date(), 'yyyy-MM-dd');
   const targetDate = selectedDate || today;
+  const [isSyncing, setIsSyncing] = useState(false);
 
   // Query: Registro da data selecionada
   const { data: selectedDateRecord, isLoading: loadingSelected } = useQuery({
@@ -210,6 +221,26 @@ export function useDailyWeight(selectedDate?: string): UseDailyWeightReturn {
     syncInitialWeight();
   }, [lastRecord?.weight, lastRecord?.date, config?.current_weight, syncCurrentWeight]);
 
+  // Sync info for UI display
+  const syncInfo = useMemo<SyncInfo>(() => ({
+    lastSyncedAt: config?.weight_synced_at || null,
+    syncSource: config?.weight_source || null,
+    currentConfigWeight: config?.current_weight || null,
+    isOutOfSync: lastRecord ? lastRecord.weight !== config?.current_weight : false,
+  }), [config?.weight_synced_at, config?.weight_source, config?.current_weight, lastRecord?.weight]);
+
+  // Force sync function
+  const forceSync = async () => {
+    if (!lastRecord || !forceSyncWeight) return;
+    
+    setIsSyncing(true);
+    try {
+      await forceSyncWeight(lastRecord.weight, lastRecord.date, 'evolution');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   return {
     selectedDateRecord,
     lastRecord,
@@ -221,5 +252,8 @@ export function useDailyWeight(selectedDate?: string): UseDailyWeightReturn {
     saveWeight: saveMutation.mutateAsync,
     isSaving: saveMutation.isPending,
     isLoading: loadingSelected || loadingLast,
+    syncInfo,
+    forceSync,
+    isSyncing,
   };
 }
