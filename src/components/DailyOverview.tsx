@@ -4,6 +4,7 @@ import { MacroProgressBar } from './MacroProgressBar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Flame, Target, TrendingUp, RefreshCw, AlertCircle, Scale, Activity } from 'lucide-react';
+import { formatPtBR } from '@/utils/dateUtils';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -57,7 +58,7 @@ export function DailyOverview({ date, consumedMealsData }: DailyOverviewProps) {
     ? (totalConsumed.calories / dailyTargets.calories) * 100 
     : 0;
 
-  const formattedDate = format(new Date(date), "EEEE, d 'de' MMMM", { locale: ptBR });
+  const formattedDate = formatPtBR(date, "EEEE, d 'de' MMMM");
 
   return (
     <div className="space-y-6">
