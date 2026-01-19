@@ -68,21 +68,41 @@ export function useDailyWeight(selectedDate?: string): UseDailyWeightReturn {
     enabled: !!user?.id,
   });
 
-  // Query: Registro de ~7 dias atrás
+  // Query: Registro de ~7 dias atrás (busca entre 5 e 10 dias para maior precisão)
   const { data: weekAgoRecord } = useQuery({
     queryKey: ['weight-week-ago', user?.id],
     queryFn: async () => {
-      const weekAgo = format(subDays(new Date(), 7), 'yyyy-MM-dd');
+      const fiveDaysAgo = format(subDays(new Date(), 5), 'yyyy-MM-dd');
+      const tenDaysAgo = format(subDays(new Date(), 10), 'yyyy-MM-dd');
+      
+      // Buscar registro entre 5 e 10 dias atrás (mais próximo de 7 dias)
       const { data, error } = await supabase
         .from('body_evolution')
         .select('weight, date')
         .eq('user_id', user!.id)
-        .lte('date', weekAgo)
+        .gte('date', tenDaysAgo)
+        .lte('date', fiveDaysAgo)
         .order('date', { ascending: false })
         .limit(1)
         .maybeSingle();
       
       if (error) throw error;
+      
+      // Fallback: se não encontrar na janela, buscar qualquer registro anterior
+      if (!data) {
+        const { data: fallback, error: fallbackError } = await supabase
+          .from('body_evolution')
+          .select('weight, date')
+          .eq('user_id', user!.id)
+          .lt('date', fiveDaysAgo)
+          .order('date', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        
+        if (fallbackError) throw fallbackError;
+        return fallback as WeightRecord | null;
+      }
+      
       return data as WeightRecord | null;
     },
     enabled: !!user?.id,

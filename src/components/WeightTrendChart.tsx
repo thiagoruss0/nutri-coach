@@ -52,6 +52,26 @@ export function WeightTrendChart({ records }: WeightTrendChartProps) {
 
     if (weeksDiff < 0.5) return null; // Need at least half a week of data
 
+    // CORREÇÃO: Calcular também tendência recente (últimos 14 dias)
+    const fourteenDaysAgo = new Date();
+    fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
+    
+    const recentRecords = sortedRecords.filter(r => 
+      parseISO(r.date) >= fourteenDaysAgo
+    );
+    
+    const recentFirstRecord = recentRecords.length > 1 ? recentRecords[0] : null;
+    const recentDaysDiff = recentFirstRecord 
+      ? differenceInDays(parseISO(lastRecord.date), parseISO(recentFirstRecord.date))
+      : 0;
+    const recentWeeksDiff = recentDaysDiff / 7;
+    const recentTotalChange = recentFirstRecord 
+      ? lastRecord.weight - recentFirstRecord.weight 
+      : 0;
+    const recentWeeklyChange = recentWeeksDiff > 0.5 
+      ? recentTotalChange / recentWeeksDiff 
+      : 0;
+
     // Calculate actual change
     const totalChange = lastRecord.weight - firstRecord.weight;
     const weeklyChange = totalChange / weeksDiff;
@@ -117,29 +137,45 @@ export function WeightTrendChart({ records }: WeightTrendChartProps) {
         });
       }
     } else if (phase === 'GANHO') {
-      if (weeklyChangePct < 0) {
+      // CORREÇÃO: Priorizar tendência recente sobre tendência histórica
+      const hasRecentData = recentWeeksDiff > 0.5 && recentFirstRecord;
+      const effectiveWeeklyChange = hasRecentData ? recentWeeklyChange : weeklyChange;
+      const effectiveWeeklyChangePct = hasRecentData 
+        ? (recentWeeklyChange / recentFirstRecord!.weight) * 100
+        : weeklyChangePct;
+      
+      if (hasRecentData && effectiveWeeklyChangePct >= 0 && weeklyChangePct < 0) {
+        // Tendência histórica negativa MAS recente positiva - recuperando peso
+        alerts.push({
+          type: 'success',
+          title: 'Recuperando peso',
+          message: `Tendência recente: +${recentTotalChange.toFixed(1)}kg nas últimas ${recentWeeksDiff.toFixed(1)} semanas. Continue assim!`,
+        });
+      } else if (effectiveWeeklyChangePct < 0) {
         alerts.push({
           type: 'danger',
           title: 'Peso diminuindo durante GANHO',
-          message: `Você perdeu ${Math.abs(totalChange).toFixed(1)}kg. Aumente a ingestão calórica.`,
+          message: hasRecentData
+            ? `Perdeu ${Math.abs(recentTotalChange).toFixed(1)}kg recentemente. Aumente a ingestão calórica.`
+            : `Você perdeu ${Math.abs(totalChange).toFixed(1)}kg. Aumente a ingestão calórica.`,
         });
-      } else if (weeklyChangePct < expectedRates.min) {
+      } else if (effectiveWeeklyChangePct < expectedRates.min) {
         alerts.push({
           type: 'warning',
           title: 'Ganho abaixo do esperado',
-          message: `Taxa de ganho: ${weeklyChangePct.toFixed(2)}%/semana. Considere aumentar carboidratos.`,
+          message: `Taxa de ganho: ${effectiveWeeklyChangePct.toFixed(2)}%/semana. Considere aumentar carboidratos.`,
         });
-      } else if (weeklyChangePct > expectedRates.max) {
+      } else if (effectiveWeeklyChangePct > expectedRates.max) {
         alerts.push({
           type: 'warning',
           title: 'Ganho acima do ideal',
-          message: `Ganhando ${weeklyChangePct.toFixed(2)}%/semana. Pode estar acumulando gordura excessiva.`,
+          message: `Ganhando ${effectiveWeeklyChangePct.toFixed(2)}%/semana. Pode estar acumulando gordura excessiva.`,
         });
       } else {
         alerts.push({
           type: 'success',
           title: 'Progresso adequado',
-          message: `Ganho de ${weeklyChangePct.toFixed(2)}%/semana está no ritmo ideal para ganho limpo.`,
+          message: `Ganho de ${effectiveWeeklyChangePct.toFixed(2)}%/semana está no ritmo ideal para ganho limpo.`,
         });
       }
     } else {

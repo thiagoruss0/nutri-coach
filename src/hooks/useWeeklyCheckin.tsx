@@ -110,13 +110,26 @@ export function useWeeklyCheckin() {
 
   // Calculate weekly change based on config
   const weeklyChange = useMemo(() => {
-    if (!config?.use_tdee_based_targets || !config.tdee || !config.deficit_percentage) {
-      return config?.goal === 'GANHO' ? 0.3 : -0.5;
+    const isGaining = config?.goal === 'GANHO';
+    
+    // Fallback se não usar TDEE
+    if (!config?.use_tdee_based_targets || !config.tdee) {
+      return isGaining ? 0.3 : -0.5;
     }
     
-    const targetCalories = config.tdee * (1 - config.deficit_percentage);
-    const weeklyDeficit = (config.tdee - targetCalories) * 7;
-    return -(weeklyDeficit / 7700);
+    if (isGaining) {
+      // Para GANHO: superávit de ~10% do TDEE
+      const surplusPercentage = 0.10;
+      const dailySurplus = config.tdee * surplusPercentage;
+      const weeklySurplus = dailySurplus * 7;
+      return weeklySurplus / 7700; // POSITIVO para ganho
+    } else {
+      // Para CUT/MANTER: usar deficit_percentage
+      const deficitPct = config.deficit_percentage || 0.20;
+      const dailyDeficit = config.tdee * deficitPct;
+      const weeklyDeficit = dailyDeficit * 7;
+      return -(weeklyDeficit / 7700); // NEGATIVO para perda
+    }
   }, [config]);
 
   // Calculate expected weight for a given date
@@ -177,15 +190,16 @@ export function useWeeklyCheckin() {
     const weekStart = startOfWeek(subWeeks(today, 1), { weekStartsOn: 1 });
     const weekEnd = endOfWeek(subWeeks(today, 1), { weekStartsOn: 1 });
 
-    // Get starting weight (from config or first record)
-    const startWeight = config.current_weight || 70;
+    // CORREÇÃO: Usar último peso registrado como base, não config.current_weight
+    const startWeight = lastWeightRecord?.weight || config.current_weight || 70;
     const startDate = lastCheckin 
       ? new Date(lastCheckin.week_end)
       : subWeeks(today, 1);
 
-    // Calculate expected weight
+    // Calculate expected weight - usar peso do último checkin ou peso inicial correto
+    const baseWeight = lastCheckin?.actual_weight || startWeight;
     const expectedWeight = calculateExpectedWeight(
-      lastCheckin?.actual_weight || startWeight,
+      baseWeight,
       startDate,
       today
     );
