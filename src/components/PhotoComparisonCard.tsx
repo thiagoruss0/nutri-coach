@@ -1,6 +1,5 @@
 import { useState, useMemo } from 'react';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { formatLocalDate } from '@/hooks/useLocalDate';
 import { Camera, Plus, Trash2, ZoomIn, ImageOff, TrendingDown, TrendingUp, LayoutGrid, SlidersHorizontal } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -92,9 +91,7 @@ export function PhotoComparisonCard({ bodyEvolutionRecords = [] }: PhotoComparis
     ? evolution2.body_fat_percentage - evolution1.body_fat_percentage
     : null;
 
-  const formatDate = (dateStr: string) => {
-    return format(new Date(dateStr), "dd/MM/yyyy", { locale: ptBR });
-  };
+  const formatDate = (dateStr: string) => formatLocalDate(dateStr, "dd/MM/yyyy");
 
   const handleDeleteConfirm = async () => {
     if (deleteConfirmPhoto) {

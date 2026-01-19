@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { formatLocalDate } from '@/hooks/useLocalDate';
 import { Scale, CheckCircle, Loader2, TrendingDown, TrendingUp, Target, RefreshCcw, Clock, AlertTriangle } from 'lucide-react';
 import { LineChart, Line, ResponsiveContainer, YAxis, Tooltip as RechartsTooltip } from 'recharts';
 import { Card, CardContent } from '@/components/ui/card';
@@ -83,8 +83,7 @@ export function QuickWeightCard({ selectedDate }: QuickWeightCardProps) {
     }
   };
 
-  const formatDate = (dateStr: string) => 
-    format(new Date(dateStr), "dd/MM", { locale: ptBR });
+  const formatDate = (dateStr: string) => formatLocalDate(dateStr, "dd/MM");
 
   // Mostrar peso da data selecionada ou fallback para último registro
   const currentWeight = selectedDateRecord?.weight ?? lastRecord?.weight;
@@ -133,7 +132,7 @@ export function QuickWeightCard({ selectedDate }: QuickWeightCardProps) {
         <div className="bg-popover border rounded-md px-2 py-1 text-xs shadow-md">
           <p className="font-medium">{data.weight.toFixed(1)} kg</p>
           <p className="text-muted-foreground">
-            {format(new Date(data.date), "dd/MM", { locale: ptBR })}
+            {formatLocalDate(data.date, "dd/MM")}
           </p>
         </div>
       );
@@ -146,7 +145,7 @@ export function QuickWeightCard({ selectedDate }: QuickWeightCardProps) {
     if (!syncInfo.lastSyncedAt && !syncInfo.isOutOfSync) return null;
     
     const syncDate = syncInfo.lastSyncedAt ? new Date(syncInfo.lastSyncedAt) : null;
-    const formattedDate = syncDate ? format(syncDate, "dd/MM 'às' HH:mm", { locale: ptBR }) : null;
+    const formattedDate = syncDate ? formatLocalDate(syncInfo.lastSyncedAt!, "dd/MM 'às' HH:mm") : null;
     const sourceLabel = syncInfo.syncSource === 'evolution' 
       ? 'Evolução' 
       : syncInfo.syncSource === 'bioimpedance'
@@ -172,7 +171,7 @@ export function QuickWeightCard({ selectedDate }: QuickWeightCardProps) {
                 {syncInfo.isOutOfSync 
                   ? 'Desatualizado' 
                   : syncDate 
-                    ? `Sync: ${format(syncDate, "dd/MM", { locale: ptBR })}`
+                    ? `Sync: ${formatLocalDate(syncInfo.lastSyncedAt!, "dd/MM")}`
                     : 'Sincronizado'}
               </span>
             </div>

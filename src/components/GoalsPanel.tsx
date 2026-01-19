@@ -8,8 +8,8 @@ import { Progress } from '@/components/ui/progress';
 import { Target, Edit, TrendingDown, TrendingUp, CheckCircle, AlertTriangle, ArrowRight } from 'lucide-react';
 import { useUserConfiguration, Phase } from '@/hooks/useUserConfiguration';
 import { cn } from '@/lib/utils';
-import { format, differenceInDays } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { differenceInDays } from 'date-fns';
+import { formatLocalDate, parseLocalDate } from '@/hooks/useLocalDate';
 
 interface GoalsPanelProps {
   currentWeight: number | null;
@@ -113,7 +113,7 @@ export function GoalsPanel({ currentWeight, currentBodyFat }: GoalsPanelProps) {
   const bodyFatProgress = calculateBodyFatProgress();
 
   const daysRemaining = config.goal_deadline 
-    ? differenceInDays(new Date(config.goal_deadline), new Date())
+    ? differenceInDays(parseLocalDate(config.goal_deadline), new Date())
     : null;
 
   const getWeightStatus = () => {
@@ -329,7 +329,7 @@ export function GoalsPanel({ currentWeight, currentBodyFat }: GoalsPanelProps) {
                   <p>Prazo: Hoje!</p>
                 ) : (
                   <p>
-                    Prazo: {format(new Date(config.goal_deadline!), "d 'de' MMMM", { locale: ptBR })} 
+                    Prazo: {formatLocalDate(config.goal_deadline!, "d 'de' MMMM")} 
                     <span className="text-muted-foreground"> ({daysRemaining} dias restantes)</span>
                   </p>
                 )}
