@@ -6,6 +6,7 @@ import { useUserConfiguration } from './useUserConfiguration';
 import { differenceInDays, startOfWeek, endOfWeek, subWeeks, format, addWeeks } from 'date-fns';
 import { toast } from 'sonner';
 import { createLogger } from '@/utils/logger';
+import { CALORIES_PER_KG_FAT } from '@/utils/nutrition';
 
 const log = createLogger('WeeklyCheckin');
 
@@ -122,13 +123,13 @@ export function useWeeklyCheckin() {
       const surplusPercentage = 0.10;
       const dailySurplus = config.tdee * surplusPercentage;
       const weeklySurplus = dailySurplus * 7;
-      return weeklySurplus / 7700; // POSITIVO para ganho
+      return weeklySurplus / CALORIES_PER_KG_FAT; // POSITIVO para ganho
     } else {
       // Para CUT/MANTER: usar deficit_percentage
       const deficitPct = config.deficit_percentage || 0.20;
       const dailyDeficit = config.tdee * deficitPct;
       const weeklyDeficit = dailyDeficit * 7;
-      return -(weeklyDeficit / 7700); // NEGATIVO para perda
+      return -(weeklyDeficit / CALORIES_PER_KG_FAT); // NEGATIVO para perda
     }
   }, [config]);
 

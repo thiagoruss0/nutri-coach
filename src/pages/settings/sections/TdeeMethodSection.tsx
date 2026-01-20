@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { Phase, UserConfiguration } from '@/hooks/useUserConfiguration';
 import { ACTIVITY_LEVELS } from '@/components/TDEECalculator';
+import { CALORIES_PER_KG_FAT } from '@/utils/nutrition';
 
 interface TdeeMethodSectionProps {
   config: UserConfiguration | null;
@@ -258,7 +259,7 @@ export function TdeeMethodSection({
                     "font-medium",
                     goal === 'GANHO' ? 'text-green-500' : 'text-orange-500'
                   )}>
-                    {goal === 'GANHO' ? '+' : '-'}{((config.tdee * deficitSliderValue / 100 * 7) / 7700).toFixed(2)} kg
+                    {goal === 'GANHO' ? '+' : '-'}{((config.tdee * deficitSliderValue / 100 * 7) / CALORIES_PER_KG_FAT).toFixed(2)} kg
                   </span>
                 </div>
               </div>

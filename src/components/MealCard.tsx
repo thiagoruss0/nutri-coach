@@ -13,7 +13,7 @@ import { MealFoodsList } from './MealFoodsList';
 import { Check, Pencil, Plus, Utensils, Coffee, Apple, Moon, Dumbbell, Cookie, UtensilsCrossed } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-
+import { calculateCalories } from '@/utils/nutrition';
 interface MealCardProps {
   mealType: MealType;
   consumed?: ConsumedMeal;
@@ -118,14 +118,18 @@ export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal }: 
     protein: consumed?.protein_grams || 0,
     carbs: consumed?.carbs_grams || 0,
     fat: consumed?.fat_grams || 0,
-    calories: ((consumed?.protein_grams || 0) * 4) + ((consumed?.carbs_grams || 0) * 4) + ((consumed?.fat_grams || 0) * 9),
+    calories: calculateCalories(
+      consumed?.protein_grams || 0,
+      consumed?.carbs_grams || 0,
+      consumed?.fat_grams || 0
+    ),
   };
 
   const proteinStatus = getStatus(displayTotals.protein, planned.protein);
   const carbsStatus = getStatus(displayTotals.carbs, planned.carbs);
   const fatStatus = getStatus(displayTotals.fat, planned.fat);
 
-  const plannedCalories = (planned.protein * 4) + (planned.carbs * 4) + (planned.fat * 9);
+  const plannedCalories = calculateCalories(planned.protein, planned.carbs, planned.fat);
 
   return (
     <Card className={cn(

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Phase, UserConfiguration, MACRO_RANGES } from '@/hooks/useUserConfiguration';
 import { SettingsComputedValues, MacroFeasibility } from '../types';
 import { safeParseFloat } from '@/lib/utils';
+import { CALORIES_PER_GRAM, calculateMacroCalories } from '@/utils/nutrition';
 
 interface UseSettingsCalculationsProps {
   config: UserConfiguration | null;
@@ -19,10 +20,10 @@ function validateMacroFeasibility(
   weight: number,
   goal: Phase
 ): MacroFeasibility {
-  const proteinCals = weight * proteinPerKg * 4;
-  const fatCals = weight * fatPerKg * 9;
+  const proteinCals = calculateMacroCalories(weight * proteinPerKg, 'protein');
+  const fatCals = calculateMacroCalories(weight * fatPerKg, 'fat');
   const remainingCals = targetCalories - proteinCals - fatCals;
-  const carbsGrams = remainingCals / 4;
+  const carbsGrams = remainingCals / CALORIES_PER_GRAM.carbs;
   const carbsPerKgCalc = carbsGrams / weight;
   
   const minCarbs = MACRO_RANGES[goal].carbs_min_per_kg;

@@ -4,6 +4,7 @@ import { useAuth } from './useAuth';
 import { useUserConfiguration, Phase } from './useUserConfiguration';
 import { subDays, format, differenceInWeeks, parseISO } from 'date-fns';
 import { createLogger } from '@/utils/logger';
+import { calculateCalories } from '@/utils/nutrition';
 
 const log = createLogger('WeeklySuggestions');
 
@@ -88,7 +89,7 @@ export function useWeeklySuggestions() {
         mealsByDate[meal.date].protein += protein;
         mealsByDate[meal.date].carbs += carbs;
         mealsByDate[meal.date].fat += fat;
-        mealsByDate[meal.date].calories += (protein * 4) + (carbs * 4) + (fat * 9);
+        mealsByDate[meal.date].calories += calculateCalories(protein, carbs, fat);
       });
 
       const daysLogged = Object.keys(mealsByDate).length;

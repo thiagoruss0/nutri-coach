@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { ACTIVITY_LEVELS } from '@/components/TDEECalculator';
 import { Phase } from '@/hooks/useUserConfiguration';
 import { DeadlineFeasibility } from '../types';
+import { CALORIES_PER_KG_FAT } from '@/utils/nutrition';
 
 interface CalculationParams {
   weight: string;
@@ -49,7 +50,7 @@ export function useOnboardingCalculations({
 
   const weeklyWeightChange = useMemo(() => {
     const dailyDeficit = estimatedTDEE - targetCalories;
-    return (dailyDeficit * 7) / 7700; // 7700 kcal ≈ 1kg
+    return (dailyDeficit * 7) / CALORIES_PER_KG_FAT;
   }, [estimatedTDEE, targetCalories]);
 
   const estimatedWeeksToGoal = useMemo(() => {
