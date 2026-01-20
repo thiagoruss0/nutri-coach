@@ -115,6 +115,10 @@ export function useMealItems(consumedMealId: string | null) {
     }
 
     // Calculate multiplier based on grams vs serving size
+    if (!food.serving_size || food.serving_size === 0) {
+      console.error('[useMealItems] Invalid serving size for food:', food.id);
+      return null;
+    }
     const multiplier = grams / food.serving_size;
     
     const calculatedMacros = {
