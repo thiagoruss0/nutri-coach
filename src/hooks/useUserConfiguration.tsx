@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
@@ -377,8 +377,10 @@ export function useUserConfiguration() {
     return config.training_days.includes(dayOfWeek);
   };
 
-  // Calculate daily macro targets
-  const dailyTargets = config ? (() => {
+  // Calculate daily macro targets (memoized)
+  const dailyTargets = useMemo(() => {
+    if (!config) return null;
+    
     // TDEE-based calculation
     if (config.use_tdee_based_targets && config.tdee) {
       const targetCalories = config.tdee * (1 - config.deficit_percentage);
@@ -398,57 +400,76 @@ export function useUserConfiguration() {
     }
     
     // Traditional macro-based calculation
+    const protein = config.current_weight * config.protein_per_kg;
+    const carbs = config.current_weight * config.carbs_per_kg;
+    const fat = config.current_weight * config.fat_per_kg;
+    const calories = (protein * 4) + (carbs * 4) + (fat * 9);
+    
+    return { protein, carbs, fat, calories };
+  }, [
+    config?.use_tdee_based_targets,
+    config?.tdee,
+    config?.deficit_percentage,
+    config?.current_weight,
+    config?.protein_per_kg,
+    config?.carbs_per_kg,
+    config?.fat_per_kg
+  ]);
+
+  // Calculate per-meal targets (memoized)
+  const mealTargets = useMemo(() => {
+    if (!config || !dailyTargets) return null;
+    
     return {
-      protein: config.current_weight * config.protein_per_kg,
-      carbs: config.current_weight * config.carbs_per_kg,
-      fat: config.current_weight * config.fat_per_kg,
-      calories: (config.current_weight * config.protein_per_kg * 4) +
-                (config.current_weight * config.carbs_per_kg * 4) +
-                (config.current_weight * config.fat_per_kg * 9),
+      post_workout: {
+        protein: dailyTargets.protein * config.post_workout_protein_pct,
+        carbs: dailyTargets.carbs * config.post_workout_carbs_pct,
+        fat: dailyTargets.fat * config.post_workout_fat_pct,
+      },
+      breakfast: {
+        protein: dailyTargets.protein * config.breakfast_protein_pct,
+        carbs: dailyTargets.carbs * config.breakfast_carbs_pct,
+        fat: dailyTargets.fat * config.breakfast_fat_pct,
+      },
+      lunch: {
+        protein: dailyTargets.protein * config.lunch_protein_pct,
+        carbs: dailyTargets.carbs * config.lunch_carbs_pct,
+        fat: dailyTargets.fat * config.lunch_fat_pct,
+      },
+      snack: {
+        protein: dailyTargets.protein * config.snack_protein_pct,
+        carbs: dailyTargets.carbs * config.snack_carbs_pct,
+        fat: dailyTargets.fat * config.snack_fat_pct,
+      },
+      dinner: {
+        protein: dailyTargets.protein * config.dinner_protein_pct,
+        carbs: dailyTargets.carbs * config.dinner_carbs_pct,
+        fat: dailyTargets.fat * config.dinner_fat_pct,
+      },
+      supper: config.supper_enabled ? {
+        protein: dailyTargets.protein * config.supper_protein_pct,
+        carbs: dailyTargets.carbs * config.supper_carbs_pct,
+        fat: dailyTargets.fat * config.supper_fat_pct,
+      } : null,
     };
-  })() : null;
+  }, [dailyTargets, config]);
 
-  // Calculate per-meal targets
-  const mealTargets = config && dailyTargets ? {
-    post_workout: {
-      protein: dailyTargets.protein * config.post_workout_protein_pct,
-      carbs: dailyTargets.carbs * config.post_workout_carbs_pct,
-      fat: dailyTargets.fat * config.post_workout_fat_pct,
-    },
-    breakfast: {
-      protein: dailyTargets.protein * config.breakfast_protein_pct,
-      carbs: dailyTargets.carbs * config.breakfast_carbs_pct,
-      fat: dailyTargets.fat * config.breakfast_fat_pct,
-    },
-    lunch: {
-      protein: dailyTargets.protein * config.lunch_protein_pct,
-      carbs: dailyTargets.carbs * config.lunch_carbs_pct,
-      fat: dailyTargets.fat * config.lunch_fat_pct,
-    },
-    snack: {
-      protein: dailyTargets.protein * config.snack_protein_pct,
-      carbs: dailyTargets.carbs * config.snack_carbs_pct,
-      fat: dailyTargets.fat * config.snack_fat_pct,
-    },
-    dinner: {
-      protein: dailyTargets.protein * config.dinner_protein_pct,
-      carbs: dailyTargets.carbs * config.dinner_carbs_pct,
-      fat: dailyTargets.fat * config.dinner_fat_pct,
-    },
-    supper: config.supper_enabled ? {
-      protein: dailyTargets.protein * config.supper_protein_pct,
-      carbs: dailyTargets.carbs * config.supper_carbs_pct,
-      fat: dailyTargets.fat * config.supper_fat_pct,
-    } : null,
-  } : null;
-
-  // Get thresholds for alerts
-  const thresholds = config ? {
-    carbsLow: config.threshold_carbs_low,
-    proteinLow: config.threshold_protein_low,
-    caloriesLow: config.threshold_calories_low,
-    caloriesHigh: config.threshold_calories_high,
-  } : null;
+  // Get thresholds for alerts (memoized)
+  const thresholds = useMemo(() => {
+    if (!config) return null;
+    
+    return {
+      carbsLow: config.threshold_carbs_low,
+      proteinLow: config.threshold_protein_low,
+      caloriesLow: config.threshold_calories_low,
+      caloriesHigh: config.threshold_calories_high,
+    };
+  }, [
+    config?.threshold_carbs_low,
+    config?.threshold_protein_low,
+    config?.threshold_calories_low,
+    config?.threshold_calories_high
+  ]);
 
   // Save TDEE and enable TDEE-based targets
   const saveTDEE = async (tdee: number, activityLevel: string, bmrSource: string, preserveDeficit: boolean = false) => {
