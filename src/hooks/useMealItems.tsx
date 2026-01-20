@@ -3,6 +3,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { Food } from './useFoods';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('MealItems');
 
 export interface MealFoodItem {
   id: string;
@@ -110,13 +113,13 @@ export function useMealItems(consumedMealId: string | null) {
     const targetMealId = mealIdOverride ?? consumedMealId;
     
     if (!targetMealId) {
-      console.error('[useMealItems] addItem called without a valid meal ID');
+      log.error('addItem called without a valid meal ID');
       return null;
     }
 
     // Calculate multiplier based on grams vs serving size
     if (!food.serving_size || food.serving_size === 0) {
-      console.error('[useMealItems] Invalid serving size for food:', food.id);
+      log.error('Invalid serving size for food:', food.id);
       return null;
     }
     const multiplier = grams / food.serving_size;
@@ -143,7 +146,7 @@ export function useMealItems(consumedMealId: string | null) {
         .single();
 
       if (error) {
-        console.error('[useMealItems] addItem error:', error, { targetMealId, foodId: food.id });
+        log.error('addItem error:', error, { targetMealId, foodId: food.id });
         throw error;
       }
 
