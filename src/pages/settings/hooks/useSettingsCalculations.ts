@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Phase, UserConfiguration, MACRO_RANGES } from '@/hooks/useUserConfiguration';
 import { SettingsComputedValues, MacroFeasibility } from '../types';
+import { safeParseFloat } from '@/lib/utils';
 
 interface UseSettingsCalculationsProps {
   config: UserConfiguration | null;
@@ -11,7 +12,6 @@ interface UseSettingsCalculationsProps {
   targetWeight: string;
   goal: Phase;
 }
-
 function validateMacroFeasibility(
   targetCalories: number,
   proteinPerKg: number,
@@ -71,11 +71,12 @@ export function useSettingsCalculations({
   const suggestedPhase = useMemo((): Phase | null => {
     if (!targetWeight || !weight) return null;
     
-    const target = parseFloat(targetWeight);
-    const current = parseFloat(weight);
-    const diff = target - current;
+    const target = safeParseFloat(targetWeight, 0);
+    const current = safeParseFloat(weight, 0);
     
-    if (isNaN(diff)) return null;
+    if (target <= 0 || current <= 0) return null;
+    
+    const diff = target - current;
     
     // Tolerância de 200g - variação normal do corpo
     const WEIGHT_TOLERANCE = 0.2;
@@ -88,10 +89,10 @@ export function useSettingsCalculations({
   const calculatedTdeeCarbs = useMemo(() => {
     if (!config?.use_tdee_based_targets || !config?.tdee) return 0;
     
-    const w = parseFloat(weight) || config.current_weight;
+    const w = safeParseFloat(weight, config.current_weight);
     const targetCalories = config.tdee * (1 - (config.deficit_percentage || 0));
-    const protein = w * (parseFloat(proteinPerKg) || config.protein_per_kg);
-    const fat = w * (parseFloat(fatPerKg) || config.fat_per_kg);
+    const protein = w * safeParseFloat(proteinPerKg, config.protein_per_kg);
+    const fat = w * safeParseFloat(fatPerKg, config.fat_per_kg);
     const carbsCalories = Math.max(0, targetCalories - (protein * 4) - (fat * 9));
     
     return carbsCalories / 4;
@@ -104,10 +105,10 @@ export function useSettingsCalculations({
       return config.tdee * (1 - (config.deficit_percentage || 0));
     }
     
-    const w = parseFloat(weight) || config.current_weight || 0;
-    const p = parseFloat(proteinPerKg) || config.protein_per_kg || 0;
-    const c = parseFloat(carbsPerKg) || config.carbs_per_kg || 0;
-    const f = parseFloat(fatPerKg) || config.fat_per_kg || 0;
+    const w = safeParseFloat(weight, config.current_weight || 0);
+    const p = safeParseFloat(proteinPerKg, config.protein_per_kg || 0);
+    const c = safeParseFloat(carbsPerKg, config.carbs_per_kg || 0);
+    const f = safeParseFloat(fatPerKg, config.fat_per_kg || 0);
     
     return (w * p * 4) + (w * c * 4) + (w * f * 9);
   }, [config, weight, proteinPerKg, carbsPerKg, fatPerKg]);
@@ -116,9 +117,9 @@ export function useSettingsCalculations({
     if (!config?.use_tdee_based_targets || !config?.tdee) return null;
     
     const targetCalories = config.tdee * (1 - (config.deficit_percentage || 0));
-    const w = parseFloat(weight) || config.current_weight;
-    const p = parseFloat(proteinPerKg) || config.protein_per_kg;
-    const f = parseFloat(fatPerKg) || config.fat_per_kg;
+    const w = safeParseFloat(weight, config.current_weight);
+    const p = safeParseFloat(proteinPerKg, config.protein_per_kg);
+    const f = safeParseFloat(fatPerKg, config.fat_per_kg);
     
     return validateMacroFeasibility(targetCalories, p, f, w, goal);
   }, [config, weight, proteinPerKg, fatPerKg, goal]);
