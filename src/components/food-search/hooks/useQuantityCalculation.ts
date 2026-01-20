@@ -1,6 +1,5 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { Food } from '@/hooks/useFoods';
-import { hasNaturalUnit } from '../utils/unitHelpers';
 import { calculateEffectiveGrams, calculateMacros, CalculatedMacros } from '../utils/macroCalculations';
 
 export function useQuantityCalculation(food: Food | null) {
@@ -8,11 +7,10 @@ export function useQuantityCalculation(food: Food | null) {
   const [units, setUnits] = useState(1);
   const [inputMode, setInputMode] = useState<'grams' | 'units'>('grams');
 
-  // Reset and configure when food changes
+  // Reset and configure when food changes - always start with 'units' (portion)
   useEffect(() => {
     if (food) {
-      const hasUnit = hasNaturalUnit(food);
-      setInputMode(hasUnit ? 'units' : 'grams');
+      setInputMode('units');
       setUnits(1);
       setGrams(food.serving_size || 100);
     }
@@ -28,7 +26,7 @@ export function useQuantityCalculation(food: Food | null) {
     [food, effectiveGrams]
   );
 
-  const showModeToggle = food && hasNaturalUnit(food);
+  const showModeToggle = !!food;
 
   const incrementUnits = useCallback(() => {
     setUnits(prev => prev + 1);
