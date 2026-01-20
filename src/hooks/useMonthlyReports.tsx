@@ -4,6 +4,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { getLastMonthRange, getMonthRange } from '@/utils/dateUtils';
 import { useToast } from './use-toast';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('MonthlyReports');
 
 export interface AIHighlight {
   type: 'positive' | 'warning' | 'neutral';
@@ -134,7 +137,7 @@ export function useMonthlyReports() {
         .order('report_month', { ascending: false });
 
       if (error) {
-        console.error('Error fetching monthly reports:', error);
+        log.error('Error fetching monthly reports:', error);
         return [];
       }
 

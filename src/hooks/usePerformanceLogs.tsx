@@ -4,7 +4,7 @@ import { useAuth } from './useAuth';
 import { syncQueue } from '@/lib/syncQueue';
 import { createLogger } from '@/utils/logger';
 
-const log = createLogger('PerformanceLogs');
+const logger = createLogger('PerformanceLogs');
 
 export interface PerformanceLog {
   id: string;
@@ -39,7 +39,7 @@ function saveToCache(userId: string, date: string, logEntry: PerformanceLog | nu
       localStorage.removeItem(getCacheKey(userId, date));
     }
   } catch (e) {
-    log.error('Error saving to cache:', e);
+    logger.error('Error saving to cache:', e);
   }
 }
 
@@ -108,7 +108,7 @@ export function usePerformanceLogs(date: string) {
       }
     } catch (err) {
       if (isAbortError(err)) return;
-      console.error('Error fetching performance log:', err);
+      logger.error('Error fetching performance log:', err);
       if (isMountedRef.current) {
         setError(err as Error);
       }
@@ -196,7 +196,7 @@ export function useWeeklyPerformanceLogs() {
       if (error) throw error;
       setLogs((data || []) as PerformanceLog[]);
     } catch (err) {
-      console.error('Error fetching weekly performance logs:', err);
+      logger.error('Error fetching weekly performance logs:', err);
     } finally {
       setLoading(false);
     }

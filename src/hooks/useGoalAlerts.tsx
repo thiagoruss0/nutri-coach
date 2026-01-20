@@ -7,6 +7,9 @@ import {
   isWithinFirstDaysOfMonth, 
   formatMonthOnly 
 } from '@/utils/dateUtils';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('GoalAlerts');
 
 export type GoalAlertType = 'weight_close' | 'weight_reached' | 'body_fat_close' | 'body_fat_reached' | 'deadline_warning' | 'checkin_reminder' | 'report_reminder';
 
@@ -39,7 +42,7 @@ export function useGoalAlerts() {
         .single();
 
       if (error && error.code !== 'PGRST116') {
-        console.error('Error fetching latest evolution:', error);
+        log.error('Error fetching latest evolution:', error);
         return null;
       }
 
@@ -64,7 +67,7 @@ export function useGoalAlerts() {
         .maybeSingle();
 
       if (error) {
-        console.error('Error fetching first evolution:', error);
+        log.error('Error fetching first evolution:', error);
         return null;
       }
 
@@ -89,7 +92,7 @@ export function useGoalAlerts() {
         .maybeSingle();
 
       if (error) {
-        console.error('Error fetching first weight evolution:', error);
+        log.error('Error fetching first weight evolution:', error);
         return null;
       }
 
@@ -110,7 +113,7 @@ export function useGoalAlerts() {
         .eq('user_id', user.id);
 
       if (error) {
-        console.error('Error fetching monthly reports:', error);
+        log.error('Error fetching monthly reports:', error);
         return [];
       }
 

@@ -19,6 +19,9 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('PhotoAIAnalysis');
 
 interface VisibleChange {
   area: string;
@@ -115,7 +118,7 @@ export function PhotoAIAnalysis({
       setAnalysis(data.analysis);
       toast.success('Análise concluída!');
     } catch (err) {
-      console.error('Error analyzing photos:', err);
+      log.error('Error analyzing photos:', err);
       const message = err instanceof Error ? err.message : 'Erro ao analisar fotos';
       setError(message);
       toast.error(message);

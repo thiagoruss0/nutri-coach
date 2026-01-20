@@ -3,6 +3,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { syncQueue } from '@/lib/syncQueue';
 import { toast } from 'sonner';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('ConsumedMeals');
 
 export type MealType = 'post_workout' | 'breakfast' | 'lunch' | 'snack' | 'dinner' | 'supper';
 
@@ -36,7 +39,7 @@ function saveToCache(userId: string, date: string, meals: ConsumedMeal[]) {
   try {
     localStorage.setItem(getCacheKey(userId, date), JSON.stringify(meals));
   } catch (e) {
-    console.error('[useConsumedMeals] Error saving to cache:', e);
+    log.error('Error saving to cache:', e);
   }
 }
 
@@ -88,7 +91,7 @@ export function useConsumedMeals(date: string) {
         if (cached.length === 0) {
           setError(message);
         }
-        console.error('[useConsumedMeals] Fetch error:', err);
+        log.error('Fetch error:', err);
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -121,7 +124,7 @@ export function useConsumedMeals(date: string) {
       saveToCache(user.id, date, fetchedMeals);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Erro desconhecido';
-      console.error('[useConsumedMeals] Fetch error:', err);
+      log.error('Fetch error:', err);
     } finally {
       setLoading(false);
     }
@@ -178,7 +181,7 @@ export function useConsumedMeals(date: string) {
 
       return mealWithRealId;
     } catch (err) {
-      console.error('[useConsumedMeals] ensureMeal error:', err);
+      log.error('ensureMeal error:', err);
       toast.error('Não foi possível criar a refeição. Verifique sua conexão.');
       return null;
     }
