@@ -256,7 +256,9 @@ export function useWeeklyCheckin() {
 
     const actualWeight = lastWeightRecord.weight;
     const deviation = actualWeight - expectedWeight;
-    const deviationPercentage = (deviation / expectedWeight) * 100;
+    const deviationPercentage = expectedWeight !== 0 
+      ? (deviation / expectedWeight) * 100 
+      : 0;
     
     const paceStatus = determinePaceStatus(expectedWeight, actualWeight);
     const currentDeficit = config.deficit_percentage || 0.2;
