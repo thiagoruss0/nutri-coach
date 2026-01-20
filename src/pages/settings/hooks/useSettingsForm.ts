@@ -11,6 +11,7 @@ import { settingsFormSchema, SettingsFormValues, defaultFormValues } from '../sc
 import { useTimeout } from '@/hooks/useTimeout';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
+import { safeParseFloat } from '@/lib/utils';
 
 interface UseSettingsFormProps {
   config: UserConfiguration | null;
@@ -109,10 +110,10 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
     setValue('goal', newPhase);
     const range = MACRO_RANGES[newPhase];
     
-    // Obter valores atuais
-    const currentProtein = parseFloat(getValues('proteinPerKg')) || range.protein.default;
-    const currentCarbs = parseFloat(getValues('carbsPerKg')) || range.carbs_per_kg.default;
-    const currentFat = parseFloat(getValues('fatPerKg')) || range.fat_per_kg.default;
+    // Obter valores atuais com safeParseFloat
+    const currentProtein = safeParseFloat(getValues('proteinPerKg'), range.protein.default);
+    const currentCarbs = safeParseFloat(getValues('carbsPerKg'), range.carbs_per_kg.default);
+    const currentFat = safeParseFloat(getValues('fatPerKg'), range.fat_per_kg.default);
     
     // Clampar valores para os novos ranges (evita "Fora do range" após mudança de fase)
     const clampedProtein = Math.max(range.protein.min, Math.min(range.protein.max, currentProtein));
@@ -149,7 +150,7 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
   const performSave = useCallback(async (values: SettingsFormValues, skipWeightSync = false) => {
     setSaving(true);
     
-    const newWeight = parseFloat(values.weight) || 70;
+    const newWeight = safeParseFloat(values.weight, 70);
     const weightChanged = newWeight !== config?.current_weight;
     
     // Se o peso mudou e não está pulando sync, registrar na body_evolution
@@ -171,17 +172,17 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
     const result = await updateConfig({
       current_weight: newWeight,
       goal: values.goal,
-      protein_per_kg: parseFloat(values.proteinPerKg) || 2.0,
-      carbs_per_kg: parseFloat(values.carbsPerKg) || 3.0,
-      fat_per_kg: parseFloat(values.fatPerKg) || 0.8,
+      protein_per_kg: safeParseFloat(values.proteinPerKg, 2.0),
+      carbs_per_kg: safeParseFloat(values.carbsPerKg, 3.0),
+      fat_per_kg: safeParseFloat(values.fatPerKg, 0.8),
       training_days: values.trainingDays,
       supper_enabled: values.supperEnabled,
-      threshold_carbs_low: parseFloat(values.thresholdCarbsLow) || 0.90,
-      threshold_protein_low: parseFloat(values.thresholdProteinLow) || 0.95,
-      threshold_calories_low: parseFloat(values.thresholdCaloriesLow) || 0.90,
-      threshold_calories_high: parseFloat(values.thresholdCaloriesHigh) || 1.10,
-      target_weight: values.targetWeight ? parseFloat(values.targetWeight) : null,
-      target_body_fat: values.targetBodyFat ? parseFloat(values.targetBodyFat) : null,
+      threshold_carbs_low: safeParseFloat(values.thresholdCarbsLow, 0.90),
+      threshold_protein_low: safeParseFloat(values.thresholdProteinLow, 0.95),
+      threshold_calories_low: safeParseFloat(values.thresholdCaloriesLow, 0.90),
+      threshold_calories_high: safeParseFloat(values.thresholdCaloriesHigh, 1.10),
+      target_weight: values.targetWeight ? safeParseFloat(values.targetWeight, 0) || null : null,
+      target_body_fat: values.targetBodyFat ? safeParseFloat(values.targetBodyFat, 0) || null : null,
       goal_deadline: values.goalDeadline || null,
       auto_adjust_deficit: values.autoAdjustDeficit,
       ...(weightChanged && !skipWeightSync && {
@@ -207,7 +208,7 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
 
   const handleSave = useCallback(async () => {
     const values = getValues();
-    const newWeight = parseFloat(values.weight) || 70;
+    const newWeight = safeParseFloat(values.weight, 70);
     const weightChanged = newWeight !== config?.current_weight;
     
     // Se o peso mudou, verificar se existe peso registrado hoje
@@ -318,7 +319,7 @@ export function useSettingsForm({ config, updateConfig, applyPhasePreset }: UseS
   const weightConfirmDialog = {
     show: showWeightConfirmDialog,
     existingWeight: existingTodayWeight,
-    newWeight: pendingSaveValues ? parseFloat(pendingSaveValues.weight) : null,
+    newWeight: pendingSaveValues ? safeParseFloat(pendingSaveValues.weight, 0) : null,
     onConfirm: confirmWeightOverwrite,
     onCancel: cancelWeightOverwrite,
   };

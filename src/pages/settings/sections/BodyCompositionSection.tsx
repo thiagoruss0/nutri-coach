@@ -4,7 +4,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Target, Percent, Clock, Zap, TrendingDown, TrendingUp, ArrowRight, AlertTriangle, Calculator, CheckCircle, XCircle } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, safeParseFloat } from '@/lib/utils';
 import { Phase, UserConfiguration } from '@/hooks/useUserConfiguration';
 import { PHASE_LABELS } from '../constants';
 
@@ -64,18 +64,29 @@ export function BodyCompositionSection({
             />
             {targetWeight && (
               <p className="text-xs text-muted-foreground">
-                {parseFloat(targetWeight) < parseFloat(weight) && (
-                  <span className="flex items-center gap-1 text-orange-500">
-                    <TrendingDown className="w-3 h-3" />
-                    -{(parseFloat(weight) - parseFloat(targetWeight)).toFixed(1)} kg
-                  </span>
-                )}
-                {parseFloat(targetWeight) > parseFloat(weight) && (
-                  <span className="flex items-center gap-1 text-green-500">
-                    <TrendingUp className="w-3 h-3" />
-                    +{(parseFloat(targetWeight) - parseFloat(weight)).toFixed(1)} kg
-                  </span>
-                )}
+                {(() => {
+                  const targetW = safeParseFloat(targetWeight, 0);
+                  const currentW = safeParseFloat(weight, 0);
+                  if (targetW <= 0 || currentW <= 0) return null;
+                  
+                  if (targetW < currentW) {
+                    return (
+                      <span className="flex items-center gap-1 text-orange-500">
+                        <TrendingDown className="w-3 h-3" />
+                        -{(currentW - targetW).toFixed(1)} kg
+                      </span>
+                    );
+                  }
+                  if (targetW > currentW) {
+                    return (
+                      <span className="flex items-center gap-1 text-green-500">
+                        <TrendingUp className="w-3 h-3" />
+                        +{(targetW - currentW).toFixed(1)} kg
+                      </span>
+                    );
+                  }
+                  return null;
+                })()}
               </p>
             )}
 
@@ -166,10 +177,10 @@ export function BodyCompositionSection({
             </div>
             
             {(() => {
-              const currentWeightNum = parseFloat(weight);
-              const targetWeightNum = parseFloat(targetWeight);
+              const currentWeightNum = safeParseFloat(weight, 0);
+              const targetWeightNum = safeParseFloat(targetWeight, 0);
+              if (currentWeightNum <= 0 || targetWeightNum <= 0) return null;
               const weightDiff = Math.abs(currentWeightNum - targetWeightNum);
-              
               const dailyDeficit = config.tdee * Math.abs(config.deficit_percentage);
               const weeklyChange = (dailyDeficit * 7) / 7700;
               const weeksRequired = Math.ceil(weightDiff / weeklyChange);

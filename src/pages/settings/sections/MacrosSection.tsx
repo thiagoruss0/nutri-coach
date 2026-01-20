@@ -4,6 +4,7 @@ import { Utensils, Activity, AlertTriangle } from 'lucide-react';
 import { MacroSlider } from '@/components/MacroSlider';
 import { Phase, MACRO_RANGES, UserConfiguration } from '@/hooks/useUserConfiguration';
 import { MacroFeasibility } from '../types';
+import { safeParseFloat } from '@/lib/utils';
 
 interface MacrosSectionProps {
   config: UserConfiguration | null;
@@ -38,7 +39,7 @@ export function MacrosSection({
   updateConfigDebounced,
   macroFeasibility,
 }: MacrosSectionProps) {
-  const weightNum = parseFloat(weight) || 70;
+  const weightNum = safeParseFloat(weight, 70);
 
   // Calculate dynamic max values based on feasibility
   const proteinMax = macroFeasibility?.maxProteinPerKg 
@@ -101,7 +102,7 @@ export function MacrosSection({
             {/* Protein Slider */}
             <MacroSlider
               label="Proteína"
-              value={Math.min(parseFloat(proteinPerKg) || MACRO_RANGES[goal].protein.default, proteinMax)}
+              value={Math.min(safeParseFloat(proteinPerKg, MACRO_RANGES[goal].protein.default), proteinMax)}
               onChange={(value) => {
                 onProteinChange(value.toFixed(1));
                 updateConfigDebounced({ protein_per_kg: value });
@@ -119,7 +120,7 @@ export function MacrosSection({
 
             {/* Fat Percentage Slider */}
             {(() => {
-              const currentFatGrams = weightNum * parseFloat(fatPerKg);
+              const currentFatGrams = weightNum * safeParseFloat(fatPerKg, MACRO_RANGES[goal].fat_per_kg.default);
               const currentFatCals = currentFatGrams * 9;
               const currentFatPct = dailyCalories > 0 ? (currentFatCals / dailyCalories) : MACRO_RANGES[goal].fat_pct.default;
               const clampedFatPct = Math.max(MACRO_RANGES[goal].fat_pct.min, Math.min(fatPctMax / 100, currentFatPct)) * 100;
@@ -231,7 +232,7 @@ export function MacrosSection({
 
             <MacroSlider
               label="Proteína"
-              value={parseFloat(proteinPerKg) || MACRO_RANGES[goal].protein.default}
+              value={safeParseFloat(proteinPerKg, MACRO_RANGES[goal].protein.default)}
               onChange={(value) => {
                 onProteinChange(value.toFixed(1));
                 updateConfigDebounced({ protein_per_kg: value });
@@ -249,7 +250,7 @@ export function MacrosSection({
 
             <MacroSlider
               label="Carboidratos"
-              value={parseFloat(carbsPerKg) || MACRO_RANGES[goal].carbs_per_kg.default}
+              value={safeParseFloat(carbsPerKg, MACRO_RANGES[goal].carbs_per_kg.default)}
               onChange={(value) => {
                 onCarbsChange(value.toFixed(1));
                 updateConfigDebounced({ carbs_per_kg: value });
@@ -267,7 +268,7 @@ export function MacrosSection({
 
             <MacroSlider
               label="Gordura"
-              value={parseFloat(fatPerKg) || MACRO_RANGES[goal].fat_per_kg.default}
+              value={safeParseFloat(fatPerKg, MACRO_RANGES[goal].fat_per_kg.default)}
               onChange={(value) => {
                 onFatChange(value.toFixed(2));
                 updateConfigDebounced({ fat_per_kg: value });
@@ -300,13 +301,13 @@ export function MacrosSection({
                   <div>
                     <p className="text-xs text-muted-foreground">Proteína</p>
                     <p className="font-medium text-protein">
-                      {((weightNum) * (parseFloat(proteinPerKg) || 0) * 4).toFixed(0)} kcal
+                      {((weightNum) * safeParseFloat(proteinPerKg, 0) * 4).toFixed(0)} kcal
                     </p>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Gordura</p>
                     <p className="font-medium text-fat">
-                      {((weightNum) * (parseFloat(fatPerKg) || 0) * 9).toFixed(0)} kcal
+                      {((weightNum) * safeParseFloat(fatPerKg, 0) * 9).toFixed(0)} kcal
                     </p>
                   </div>
                   <div>
