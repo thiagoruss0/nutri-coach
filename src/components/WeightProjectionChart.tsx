@@ -19,6 +19,7 @@ import { ptBR } from 'date-fns/locale';
 import { CheckCircle, AlertTriangle, XCircle, Calendar, TrendingDown, TrendingUp, Target } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUserConfiguration } from '@/hooks/useUserConfiguration';
+import { CALORIES_PER_KG_FAT } from '@/utils/nutrition';
 
 interface WeightProjectionChartProps {
   currentWeight: number;
@@ -70,7 +71,7 @@ export function WeightProjectionChart({
         const surplusPercentage = 0.10;
         const dailySurplus = config.tdee * surplusPercentage;
         const weeklySurplus = dailySurplus * 7;
-        const calculatedChange = weeklySurplus / 7700;
+        const calculatedChange = weeklySurplus / CALORIES_PER_KG_FAT;
         // Garantir taxa mínima se muito próximo da meta
         return weightDiff < 0.3 ? minWeeklyChange : calculatedChange;
       } else {
@@ -78,7 +79,7 @@ export function WeightProjectionChart({
         const deficitPct = config.deficit_percentage || 0.20;
         const dailyDeficit = config.tdee * deficitPct;
         const weeklyDeficit = dailyDeficit * 7;
-        const calculatedChange = -(weeklyDeficit / 7700);
+        const calculatedChange = -(weeklyDeficit / CALORIES_PER_KG_FAT);
         // Garantir taxa mínima se muito próximo da meta
         return weightDiff < 0.3 ? -minWeeklyChange : calculatedChange;
       }

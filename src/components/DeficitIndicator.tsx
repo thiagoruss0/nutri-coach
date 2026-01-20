@@ -1,6 +1,7 @@
 import { Card, CardContent } from '@/components/ui/card';
 import { Flame, Zap, TrendingDown, TrendingUp, Minus, Scale } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { calculateWeeklyWeightChange } from '@/utils/nutrition';
 
 interface DeficitIndicatorProps {
   tdee: number;
@@ -20,9 +21,8 @@ export function DeficitIndicator({
   const isDeficit = deficit > 0;
   const isSurplus = deficit < 0;
   
-  // Calculate expected weekly weight change (1kg ≈ 7700 kcal)
-  const weeklyDeficit = deficit * 7;
-  const expectedWeeklyChange = weeklyDeficit / 7700;
+  // Calculate expected weekly weight change
+  const expectedWeeklyChange = calculateWeeklyWeightChange(deficit);
   
   // Determine zone based on deficit percentage
   const getZone = () => {

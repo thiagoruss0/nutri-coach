@@ -7,6 +7,7 @@ import { Target, Percent, Clock, Zap, TrendingDown, TrendingUp, ArrowRight, Aler
 import { cn, safeParseFloat } from '@/lib/utils';
 import { Phase, UserConfiguration } from '@/hooks/useUserConfiguration';
 import { PHASE_LABELS } from '../constants';
+import { CALORIES_PER_KG_FAT } from '@/utils/nutrition';
 
 interface BodyCompositionSectionProps {
   targetWeight: string;
@@ -182,7 +183,7 @@ export function BodyCompositionSection({
               if (currentWeightNum <= 0 || targetWeightNum <= 0) return null;
               const weightDiff = Math.abs(currentWeightNum - targetWeightNum);
               const dailyDeficit = config.tdee * Math.abs(config.deficit_percentage);
-              const weeklyChange = (dailyDeficit * 7) / 7700;
+              const weeklyChange = (dailyDeficit * 7) / CALORIES_PER_KG_FAT;
               const weeksRequired = Math.ceil(weightDiff / weeklyChange);
               
               let weeksAvailable = null;

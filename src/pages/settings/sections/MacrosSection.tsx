@@ -5,6 +5,7 @@ import { MacroSlider } from '@/components/MacroSlider';
 import { Phase, MACRO_RANGES, UserConfiguration } from '@/hooks/useUserConfiguration';
 import { MacroFeasibility } from '../types';
 import { safeParseFloat } from '@/lib/utils';
+import { calculateMacroCalories } from '@/utils/nutrition';
 
 interface MacrosSectionProps {
   config: UserConfiguration | null;
@@ -301,19 +302,19 @@ export function MacrosSection({
                   <div>
                     <p className="text-xs text-muted-foreground">Proteína</p>
                     <p className="font-medium text-protein">
-                      {((weightNum) * safeParseFloat(proteinPerKg, 0) * 4).toFixed(0)} kcal
+                      {calculateMacroCalories(weightNum * safeParseFloat(proteinPerKg, 0), 'protein').toFixed(0)} kcal
                     </p>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Gordura</p>
                     <p className="font-medium text-fat">
-                      {((weightNum) * safeParseFloat(fatPerKg, 0) * 9).toFixed(0)} kcal
+                      {calculateMacroCalories(weightNum * safeParseFloat(fatPerKg, 0), 'fat').toFixed(0)} kcal
                     </p>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Carbs</p>
                     <p className="font-medium text-carbs">
-                      {(calculatedTdeeCarbs * 4).toFixed(0)} kcal
+                      {calculateMacroCalories(calculatedTdeeCarbs, 'carbs').toFixed(0)} kcal
                     </p>
                   </div>
                 </div>
