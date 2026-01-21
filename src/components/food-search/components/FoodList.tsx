@@ -1,4 +1,4 @@
-import { Loader2, Plus, RefreshCw, Camera } from 'lucide-react';
+import { Loader2, Plus, RefreshCw, Camera, Barcode } from 'lucide-react';
 import { Food } from '@/hooks/useFoods';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ interface FoodListProps {
   onSelectFood: (food: Food) => void;
   onCreateCustom: () => void;
   onScanLabel?: () => void;
+  onScanBarcode?: () => void;
   onRetry?: () => void;
 }
 
@@ -23,6 +24,7 @@ export function FoodList({
   onSelectFood, 
   onCreateCustom,
   onScanLabel,
+  onScanBarcode,
   onRetry,
 }: FoodListProps) {
   const hasQuery = query.length >= 2;
@@ -68,9 +70,19 @@ export function FoodList({
               Nenhum alimento encontrado para "{query}"
             </p>
             <div className="flex flex-col gap-2 px-4">
-              {onScanLabel && (
+              {onScanBarcode && (
                 <Button
                   variant="default"
+                  onClick={onScanBarcode}
+                  className="gap-2"
+                >
+                  <Barcode className="h-4 w-4" />
+                  Escanear código de barras
+                </Button>
+              )}
+              {onScanLabel && (
+                <Button
+                  variant="secondary"
                   onClick={onScanLabel}
                   className="gap-2"
                 >

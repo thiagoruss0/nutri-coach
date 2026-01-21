@@ -16,6 +16,8 @@ import { FoodList } from './components/FoodList';
 import { SelectedFoodDetails } from './components/SelectedFoodDetails';
 import { CustomFoodForm } from './components/CustomFoodForm';
 import { NutritionLabelScanner } from './components/NutritionLabelScanner';
+import { BarcodeScanner } from './components/BarcodeScanner';
+import { BarcodeProduct } from './hooks/useBarcodeScanner';
 import { createLogger } from '@/utils/logger';
 
 const log = createLogger('FoodSearch');
@@ -56,6 +58,7 @@ export function FoodSearchDialog({
 
   const scanner = useNutritionScanner();
   const [isScanning, setIsScanning] = useState(false);
+  const [isScanningBarcode, setIsScanningBarcode] = useState(false);
 
   const {
     grams,
@@ -83,6 +86,7 @@ export function FoodSearchDialog({
       resetQuantity();
       scanner.reset();
       setIsScanning(false);
+      setIsScanningBarcode(false);
     }
     onOpenChange(nextOpen);
   }, [isAdding, scanner.isAnalyzing, resetState, resetQuantity, scanner, onOpenChange]);
@@ -153,6 +157,39 @@ export function FoodSearchDialog({
     }
   }, [query, setQuery]);
 
+  // Barcode scanner handlers
+  const handleStartBarcodeScanner = useCallback(() => {
+    setIsScanningBarcode(true);
+  }, []);
+
+  const handleCancelBarcodeScanner = useCallback(() => {
+    setIsScanningBarcode(false);
+  }, []);
+
+  const handleBarcodeProductFound = useCallback((product: BarcodeProduct) => {
+    // Create a Food-like object from the barcode product and pre-fill the custom form
+    startCustomFoodFromScan({
+      name: product.brand ? `${product.name} - ${product.brand}` : product.name,
+      serving_size: 100, // Open Food Facts data is per 100g
+      serving_unit: product.serving_unit || 'g',
+      calories: product.calories,
+      protein_grams: product.protein_grams,
+      carbs_grams: product.carbs_grams,
+      fat_grams: product.fat_grams,
+      fiber_grams: product.fiber_grams ?? null,
+      sodium_mg: product.sodium_mg ?? null,
+      confidence: 'high', // High confidence for API data
+    });
+    setIsScanningBarcode(false);
+  }, [startCustomFoodFromScan]);
+
+  const handleBarcodeNotFound = useCallback((_barcode: string) => {
+    // Product not found in Open Food Facts, offer to scan label or create manually
+    setIsScanningBarcode(false);
+    toast.info('Produto não encontrado. Tente escanear a tabela nutricional.');
+    setIsScanning(true); // Switch to label scanner
+  }, []);
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-md max-h-[85vh] flex flex-col">
@@ -163,7 +200,13 @@ export function FoodSearchDialog({
           </DialogTitle>
         </DialogHeader>
 
-        {isScanning ? (
+        {isScanningBarcode ? (
+          <BarcodeScanner
+            onProductFound={handleBarcodeProductFound}
+            onNotFound={handleBarcodeNotFound}
+            onCancel={handleCancelBarcodeScanner}
+          />
+        ) : isScanning ? (
           <NutritionLabelScanner
             isCapturing={scanner.isCapturing}
             isAnalyzing={scanner.isAnalyzing}
@@ -200,6 +243,7 @@ export function FoodSearchDialog({
               onSelectFood={handleSelectFood}
               onCreateCustom={handleStartCustomFood}
               onScanLabel={handleStartScanner}
+              onScanBarcode={handleStartBarcodeScanner}
               onRetry={handleRetry}
             />
           </>
