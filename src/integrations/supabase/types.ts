@@ -394,6 +394,7 @@ export type Database = {
           body_evolution_id: string | null
           created_at: string
           date: string
+          file_path: string | null
           id: string
           notes: string | null
           photo_type: string
@@ -404,6 +405,7 @@ export type Database = {
           body_evolution_id?: string | null
           created_at?: string
           date?: string
+          file_path?: string | null
           id?: string
           notes?: string | null
           photo_type: string
@@ -414,6 +416,7 @@ export type Database = {
           body_evolution_id?: string | null
           created_at?: string
           date?: string
+          file_path?: string | null
           id?: string
           notes?: string | null
           photo_type?: string
