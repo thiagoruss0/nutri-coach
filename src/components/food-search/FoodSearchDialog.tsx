@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Apple } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -9,11 +9,13 @@ import {
 } from '@/components/ui/dialog';
 import { Food } from '@/hooks/useFoods';
 import { useFoodSearch } from './hooks/useFoodSearch';
+import { useNutritionScanner } from './hooks/useNutritionScanner';
 import { useQuantityCalculation } from './hooks/useQuantityCalculation';
 import { SearchInput } from './components/SearchInput';
 import { FoodList } from './components/FoodList';
 import { SelectedFoodDetails } from './components/SelectedFoodDetails';
 import { CustomFoodForm } from './components/CustomFoodForm';
+import { NutritionLabelScanner } from './components/NutritionLabelScanner';
 import { createLogger } from '@/utils/logger';
 
 const log = createLogger('FoodSearch');
@@ -43,6 +45,7 @@ export function FoodSearchDialog({
     isCreatingCustom,
     customFood,
     startCustomFood,
+    startCustomFoodFromScan,
     cancelCustomFood,
     updateCustomFood,
     createCustomFood,
@@ -50,6 +53,9 @@ export function FoodSearchDialog({
     setIsAdding,
     resetState,
   } = useFoodSearch();
+
+  const scanner = useNutritionScanner();
+  const [isScanning, setIsScanning] = useState(false);
 
   const {
     grams,
@@ -69,15 +75,17 @@ export function FoodSearchDialog({
   } = useQuantityCalculation(selectedFood);
 
   const handleOpenChange = useCallback((nextOpen: boolean) => {
-    // Prevent closing while adding food
-    if (isAdding && !nextOpen) return;
+    // Prevent closing while adding food or analyzing
+    if ((isAdding || scanner.isAnalyzing) && !nextOpen) return;
     
     if (!nextOpen) {
       resetState();
       resetQuantity();
+      scanner.reset();
+      setIsScanning(false);
     }
     onOpenChange(nextOpen);
-  }, [isAdding, resetState, resetQuantity, onOpenChange]);
+  }, [isAdding, scanner.isAnalyzing, resetState, resetQuantity, scanner, onOpenChange]);
 
   const handleConfirmAdd = useCallback(async () => {
     if (selectedFood && !isAdding) {
@@ -121,6 +129,21 @@ export function FoodSearchDialog({
     startCustomFood(query);
   }, [startCustomFood, query]);
 
+  const handleStartScanner = useCallback(() => {
+    setIsScanning(true);
+  }, []);
+
+  const handleCancelScanner = useCallback(() => {
+    setIsScanning(false);
+    scanner.reset();
+  }, [scanner]);
+
+  const handleUseScanData = useCallback((data: Parameters<typeof startCustomFoodFromScan>[0]) => {
+    startCustomFoodFromScan(data);
+    setIsScanning(false);
+    scanner.reset();
+  }, [startCustomFoodFromScan, scanner]);
+
   const handleRetry = useCallback(() => {
     if (query.length >= 2) {
       // Trigger a new search by clearing and resetting the query
@@ -140,13 +163,27 @@ export function FoodSearchDialog({
           </DialogTitle>
         </DialogHeader>
 
-        {isCreatingCustom ? (
+        {isScanning ? (
+          <NutritionLabelScanner
+            isCapturing={scanner.isCapturing}
+            isAnalyzing={scanner.isAnalyzing}
+            capturedImage={scanner.capturedImage}
+            extractedData={scanner.extractedData}
+            error={scanner.error}
+            onCapture={scanner.captureImage}
+            onAnalyze={scanner.analyzeImage}
+            onClear={scanner.clearCapture}
+            onUseData={handleUseScanData}
+            onCancel={handleCancelScanner}
+          />
+        ) : isCreatingCustom ? (
           <CustomFoodForm
             customFood={customFood}
             isAdding={isAdding}
             onUpdate={updateCustomFood}
             onCancel={cancelCustomFood}
             onCreate={handleCreateAndAdd}
+            isFromScan={Boolean(customFood.fiber_grams !== undefined || customFood.sodium_mg !== undefined)}
           />
         ) : !selectedFood ? (
           <>
@@ -162,6 +199,7 @@ export function FoodSearchDialog({
               error={error}
               onSelectFood={handleSelectFood}
               onCreateCustom={handleStartCustomFood}
+              onScanLabel={handleStartScanner}
               onRetry={handleRetry}
             />
           </>

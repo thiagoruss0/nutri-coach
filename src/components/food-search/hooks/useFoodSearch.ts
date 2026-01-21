@@ -1,14 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Food, useFoods } from '@/hooks/useFoods';
 import { useDebounce } from '@/hooks/useDebounce';
+import { ExtractedNutritionData } from './useNutritionScanner';
 
-interface CustomFoodData {
+export interface CustomFoodData {
   name: string;
   serving_size: number;
   calories: number;
   protein_grams: number;
   carbs_grams: number;
   fat_grams: number;
+  fiber_grams?: number;
+  sodium_mg?: number;
 }
 
 const initialCustomFood: CustomFoodData = {
@@ -60,6 +63,20 @@ export function useFoodSearch() {
     }
   }, []);
 
+  const startCustomFoodFromScan = useCallback((data: ExtractedNutritionData) => {
+    setIsCreatingCustom(true);
+    setCustomFood({
+      name: data.name || '',
+      serving_size: data.serving_size,
+      calories: data.calories,
+      protein_grams: data.protein_grams,
+      carbs_grams: data.carbs_grams,
+      fat_grams: data.fat_grams,
+      fiber_grams: data.fiber_grams ?? undefined,
+      sodium_mg: data.sodium_mg ?? undefined,
+    });
+  }, []);
+
   const cancelCustomFood = useCallback(() => {
     setIsCreatingCustom(false);
     setCustomFood(initialCustomFood);
@@ -102,6 +119,7 @@ export function useFoodSearch() {
     isCreatingCustom,
     customFood,
     startCustomFood,
+    startCustomFoodFromScan,
     cancelCustomFood,
     updateCustomFood,
     createCustomFood,
