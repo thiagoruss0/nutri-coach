@@ -118,6 +118,7 @@ export type Database = {
       }
       foods: {
         Row: {
+          barcode: string | null
           calories: number
           carbs_grams: number
           category: string | null
@@ -135,6 +136,7 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          barcode?: string | null
           calories?: number
           carbs_grams?: number
           category?: string | null
@@ -152,6 +154,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          barcode?: string | null
           calories?: number
           carbs_grams?: number
           category?: string | null
