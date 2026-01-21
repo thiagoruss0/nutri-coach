@@ -1,15 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
   <defs>
     <linearGradient id="bg-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#8B5CF6"/>
-      <stop offset="100%" style="stop-color:#06B6D4"/>
+      <stop offset="0%" style="stop-color:hsl(145, 72%, 40%)"/>
+      <stop offset="100%" style="stop-color:hsl(160, 72%, 35%)"/>
     </linearGradient>
   </defs>
   <rect width="180" height="180" rx="36" fill="url(#bg-gradient)"/>
-  <text x="90" y="118" 
-        font-family="system-ui, -apple-system, sans-serif" 
-        font-size="75" 
-        font-weight="700" 
-        fill="white" 
-        text-anchor="middle">NS</text>
+  <g stroke="white" stroke-width="9" stroke-linecap="round" fill="none" transform="translate(34, 34)">
+    <path d="M22.5 33.5v45"/>
+    <path d="M89.5 33.5v45"/>
+    <path d="M11 44.5v22.5"/>
+    <path d="M101 44.5v22.5"/>
+    <path d="M22.5 56h67"/>
+    <path d="M0 56h22.5"/>
+    <path d="M89.5 56h22.5"/>
+  </g>
 </svg>
