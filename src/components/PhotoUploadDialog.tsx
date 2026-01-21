@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Camera, Upload, X, Image as ImageIcon } from 'lucide-react';
@@ -55,6 +55,15 @@ export function PhotoUploadDialog({ open, onOpenChange }: PhotoUploadDialogProps
 
   const isUploading = uploadPhoto.isPending;
 
+  // Cleanup ObjectURL on unmount or when preview changes
+  useEffect(() => {
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
+
   const handleFileSelect = (file: File) => {
     if (!file.type.startsWith('image/')) {
       return;
@@ -92,6 +101,12 @@ export function PhotoUploadDialog({ open, onOpenChange }: PhotoUploadDialogProps
                 type: 'image/jpeg',
                 lastModified: Date.now(),
               });
+              
+              // Revoke old URL before creating new one to prevent memory leak
+              if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+              }
+              
               setSelectedFile(resizedFile);
               setPreviewUrl(URL.createObjectURL(resizedFile));
             }
@@ -127,6 +142,11 @@ export function PhotoUploadDialog({ open, onOpenChange }: PhotoUploadDialogProps
   };
 
   const clearSelection = () => {
+    // Revoke URL to free memory before clearing state
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
+    
     setSelectedFile(null);
     setPreviewUrl(null);
     if (cameraInputRef.current) {
