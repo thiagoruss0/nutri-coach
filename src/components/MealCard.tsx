@@ -67,7 +67,8 @@ export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal }: 
         onSave(newTotals);
       }
     }
-  }, [totals, hasItems, consumed?.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [totals.protein, totals.carbs, totals.fat, totals.calories, hasItems, consumed?.id]);
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
