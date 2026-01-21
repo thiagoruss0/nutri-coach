@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { useBarcodeScanner, BarcodeProduct } from '../hooks/useBarcodeScanner';
 
 interface BarcodeScannerProps {
-  onProductFound: (product: BarcodeProduct) => void;
+  onProductFound: (product: BarcodeProduct) => void | Promise<void>;
   onNotFound: (barcode: string) => void;
   onCancel: () => void;
 }
@@ -27,6 +27,7 @@ export function BarcodeScanner({ onProductFound, onNotFound, onCancel }: Barcode
   } = useBarcodeScanner();
 
   const [manualCode, setManualCode] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   // Auto-start scanner on mount
   useEffect(() => {
@@ -46,9 +47,14 @@ export function BarcodeScanner({ onProductFound, onNotFound, onCancel }: Barcode
     }
   };
 
-  const handleUseProduct = () => {
-    if (foundProduct) {
-      onProductFound(foundProduct);
+  const handleUseProduct = async () => {
+    if (foundProduct && !isSaving) {
+      setIsSaving(true);
+      try {
+        await onProductFound(foundProduct);
+      } finally {
+        setIsSaving(false);
+      }
     }
   };
 
@@ -122,11 +128,18 @@ export function BarcodeScanner({ onProductFound, onNotFound, onCancel }: Barcode
         </div>
 
         <div className="flex gap-2">
-          <Button variant="outline" className="flex-1" onClick={reset}>
+          <Button variant="outline" className="flex-1" onClick={reset} disabled={isSaving}>
             Escanear Outro
           </Button>
-          <Button className="flex-1" onClick={handleUseProduct}>
-            Usar Este Produto
+          <Button className="flex-1" onClick={handleUseProduct} disabled={isSaving}>
+            {isSaving ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Salvando...
+              </>
+            ) : (
+              'Usar Este Produto'
+            )}
           </Button>
         </div>
       </div>
