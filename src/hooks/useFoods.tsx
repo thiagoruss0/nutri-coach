@@ -40,6 +40,8 @@ export interface NewFood {
   fat_grams: number;
   fiber_grams?: number;
   sodium_mg?: number;
+  barcode?: string;
+  source?: string;
 }
 
 // Daily values for %VD calculation (ANVISA 2000kcal reference)
@@ -165,7 +167,7 @@ export function useFoods() {
         .insert({
           ...food,
           user_id: user.id,
-          source: 'custom',
+          source: food.source || 'custom',
         })
         .select()
         .single();

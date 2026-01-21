@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Food } from '@/hooks/useFoods';
+import { Food, useFoods } from '@/hooks/useFoods';
 import { useFoodSearch } from './hooks/useFoodSearch';
 import { useNutritionScanner } from './hooks/useNutritionScanner';
 import { useQuantityCalculation } from './hooks/useQuantityCalculation';
@@ -56,9 +56,11 @@ export function FoodSearchDialog({
     resetState,
   } = useFoodSearch();
 
+  const { addCustomFood } = useFoods();
   const scanner = useNutritionScanner();
   const [isScanning, setIsScanning] = useState(false);
   const [isScanningBarcode, setIsScanningBarcode] = useState(false);
+  const [isSavingBarcode, setIsSavingBarcode] = useState(false);
 
   const {
     grams,
@@ -166,11 +168,69 @@ export function FoodSearchDialog({
     setIsScanningBarcode(false);
   }, []);
 
-  const handleBarcodeProductFound = useCallback((product: BarcodeProduct) => {
-    // Create a Food-like object from the barcode product and pre-fill the custom form
+  const handleBarcodeProductFound = useCallback(async (product: BarcodeProduct) => {
+    // If the product came from Open Food Facts, save it to the local database
+    if (product.source === 'openfoodfacts') {
+      setIsSavingBarcode(true);
+      try {
+        const savedFood = await addCustomFood({
+          name: product.brand ? `${product.name} - ${product.brand}` : product.name,
+          serving_size: product.serving_size,
+          serving_unit: product.serving_unit || 'g',
+          calories: product.calories,
+          protein_grams: product.protein_grams,
+          carbs_grams: product.carbs_grams,
+          fat_grams: product.fat_grams,
+          fiber_grams: product.fiber_grams,
+          sodium_mg: product.sodium_mg,
+          barcode: product.barcode,
+          source: 'openfoodfacts',
+        });
+
+        if (savedFood) {
+          log.log(`Saved barcode product to local DB: ${product.barcode}`);
+          toast.success('Produto salvo no banco de dados local');
+          // Select the saved food directly
+          handleSelectFood(savedFood);
+          setIsScanningBarcode(false);
+          return;
+        }
+      } catch (err) {
+        log.error('Error saving barcode product:', err);
+        // Continue with form pre-fill as fallback
+      } finally {
+        setIsSavingBarcode(false);
+      }
+    }
+
+    // For local products or if saving failed, use the product directly
+    if (product.source === 'local') {
+      // Product already exists in DB, create a Food-like object
+      const localFood: Food = {
+        id: '', // Will be fetched
+        name: product.brand ? `${product.name} - ${product.brand}` : product.name,
+        category: null,
+        serving_size: product.serving_size,
+        serving_unit: product.serving_unit || 'g',
+        serving_description: null,
+        calories: product.calories,
+        protein_grams: product.protein_grams,
+        carbs_grams: product.carbs_grams,
+        fat_grams: product.fat_grams,
+        fiber_grams: product.fiber_grams ?? null,
+        sodium_mg: product.sodium_mg ?? null,
+        source: 'openfoodfacts',
+        user_id: null,
+      };
+      handleSelectFood(localFood);
+      setIsScanningBarcode(false);
+      return;
+    }
+
+    // Fallback: pre-fill form
     startCustomFoodFromScan({
       name: product.brand ? `${product.name} - ${product.brand}` : product.name,
-      serving_size: 100, // Open Food Facts data is per 100g
+      serving_size: 100,
       serving_unit: product.serving_unit || 'g',
       calories: product.calories,
       protein_grams: product.protein_grams,
@@ -178,16 +238,15 @@ export function FoodSearchDialog({
       fat_grams: product.fat_grams,
       fiber_grams: product.fiber_grams ?? null,
       sodium_mg: product.sodium_mg ?? null,
-      confidence: 'high', // High confidence for API data
+      confidence: 'high',
     });
     setIsScanningBarcode(false);
-  }, [startCustomFoodFromScan]);
+  }, [addCustomFood, handleSelectFood, startCustomFoodFromScan]);
 
   const handleBarcodeNotFound = useCallback((_barcode: string) => {
-    // Product not found in Open Food Facts, offer to scan label or create manually
     setIsScanningBarcode(false);
     toast.info('Produto não encontrado. Tente escanear a tabela nutricional.');
-    setIsScanning(true); // Switch to label scanner
+    setIsScanning(true);
   }, []);
 
   return (
