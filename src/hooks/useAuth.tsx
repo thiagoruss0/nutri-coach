@@ -10,6 +10,10 @@ interface AuthContextType {
   signUp: (email: string, password: string, fullName?: string) => Promise<{ error: Error | null }>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
+  updateEmail: (newEmail: string) => Promise<{ error: Error | null }>;
+  updatePassword: (newPassword: string) => Promise<{ error: Error | null }>;
+  resetPassword: (email: string) => Promise<{ error: Error | null }>;
+  updateProfile: (data: { fullName?: string; avatarUrl?: string }) => Promise<{ error: Error | null }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -67,8 +71,72 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
   };
 
+  const updateEmail = async (newEmail: string) => {
+    const { error } = await supabase.auth.updateUser({
+      email: newEmail,
+    });
+    return { error };
+  };
+
+  const updatePassword = async (newPassword: string) => {
+    const { error } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+    return { error };
+  };
+
+  const resetPassword = async (email: string) => {
+    const redirectUrl = `${window.location.origin}/reset-password`;
+    
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: redirectUrl,
+    });
+    return { error };
+  };
+
+  const updateProfile = async (data: { fullName?: string; avatarUrl?: string }) => {
+    if (!user) {
+      return { error: new Error('Usuário não autenticado') };
+    }
+
+    // Update auth metadata
+    if (data.fullName) {
+      const { error: authError } = await supabase.auth.updateUser({
+        data: { full_name: data.fullName },
+      });
+      if (authError) return { error: authError };
+    }
+
+    // Update profiles table
+    const updates: Record<string, string> = {};
+    if (data.fullName) updates.full_name = data.fullName;
+    if (data.avatarUrl) updates.avatar_url = data.avatarUrl;
+
+    if (Object.keys(updates).length > 0) {
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .update(updates)
+        .eq('id', user.id);
+      
+      if (profileError) return { error: profileError };
+    }
+
+    return { error: null };
+  };
+
   return (
-    <AuthContext.Provider value={{ user, session, loading, signUp, signIn, signOut }}>
+    <AuthContext.Provider value={{ 
+      user, 
+      session, 
+      loading, 
+      signUp, 
+      signIn, 
+      signOut,
+      updateEmail,
+      updatePassword,
+      resetPassword,
+      updateProfile,
+    }}>
       {children}
     </AuthContext.Provider>
   );

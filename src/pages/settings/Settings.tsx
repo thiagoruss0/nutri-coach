@@ -27,6 +27,7 @@ import {
   SupperSection,
   AlertThresholdsSection,
   PersonalDataSection,
+  AccountSection,
 } from './sections';
 
 export default function Settings() {
@@ -173,6 +174,8 @@ export default function Settings() {
           resettingOnboarding={state.resettingOnboarding}
           onRestartOnboarding={actions.handleRestartOnboarding}
         />
+
+        <AccountSection />
 
         {/* Save Button */}
         <div className="flex justify-end">
