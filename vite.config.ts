@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => ({
         name: 'NutriSuit - Nutrition Tracker',
         short_name: 'NutriSuit',
         description: 'Acompanhe sua nutrição, macros e progresso fitness',
-        theme_color: '#8B5CF6',
+        theme_color: '#2F9E5A',
         background_color: '#0a0a0a',
         display: 'standalone',
         orientation: 'portrait-primary',
