@@ -1,4 +1,4 @@
-import { Loader2, Plus, RefreshCw } from 'lucide-react';
+import { Loader2, Plus, RefreshCw, Camera } from 'lucide-react';
 import { Food } from '@/hooks/useFoods';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ interface FoodListProps {
   error: string | null;
   onSelectFood: (food: Food) => void;
   onCreateCustom: () => void;
+  onScanLabel?: () => void;
   onRetry?: () => void;
 }
 
@@ -21,6 +22,7 @@ export function FoodList({
   error, 
   onSelectFood, 
   onCreateCustom,
+  onScanLabel,
   onRetry,
 }: FoodListProps) {
   const hasQuery = query.length >= 2;
@@ -65,14 +67,26 @@ export function FoodList({
             <p className="text-muted-foreground text-sm">
               Nenhum alimento encontrado para "{query}"
             </p>
-            <Button
-              variant="outline"
-              onClick={onCreateCustom}
-              className="gap-2"
-            >
-              <Plus className="h-4 w-4" />
-              Criar alimento personalizado
-            </Button>
+            <div className="flex flex-col gap-2 px-4">
+              {onScanLabel && (
+                <Button
+                  variant="default"
+                  onClick={onScanLabel}
+                  className="gap-2"
+                >
+                  <Camera className="h-4 w-4" />
+                  Escanear tabela nutricional
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                onClick={onCreateCustom}
+                className="gap-2"
+              >
+                <Plus className="h-4 w-4" />
+                Criar manualmente
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="space-y-2 p-2">

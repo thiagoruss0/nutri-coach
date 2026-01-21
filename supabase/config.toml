@@ -6,6 +6,9 @@ verify_jwt = false
 [functions.analyze-evolution]
 verify_jwt = false
 
+[functions.analyze-nutrition-label]
+verify_jwt = false
+
 [functions.analyze-photos]
 verify_jwt = false
 

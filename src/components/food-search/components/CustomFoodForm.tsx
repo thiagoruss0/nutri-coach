@@ -1,7 +1,8 @@
-import { Loader2, Plus, X, Utensils } from 'lucide-react';
+import { Loader2, Plus, X, Utensils, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
 
 interface CustomFoodData {
   name: string;
@@ -10,11 +11,14 @@ interface CustomFoodData {
   protein_grams: number;
   carbs_grams: number;
   fat_grams: number;
+  fiber_grams?: number;
+  sodium_mg?: number;
 }
 
 interface CustomFoodFormProps {
   customFood: CustomFoodData;
   isAdding: boolean;
+  isFromScan?: boolean;
   onUpdate: (updates: Partial<CustomFoodData>) => void;
   onCancel: () => void;
   onCreate: () => void;
@@ -23,6 +27,7 @@ interface CustomFoodFormProps {
 export function CustomFoodForm({
   customFood,
   isAdding,
+  isFromScan = false,
   onUpdate,
   onCancel,
   onCreate,
@@ -32,7 +37,15 @@ export function CustomFoodForm({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Utensils className="h-5 w-5 text-primary" />
-          <p className="font-medium">Criar Alimento Personalizado</p>
+          <p className="font-medium">
+            {isFromScan ? 'Revisar Dados Extraídos' : 'Criar Alimento Personalizado'}
+          </p>
+          {isFromScan && (
+            <Badge variant="secondary" className="gap-1">
+              <Sparkles className="h-3 w-3" />
+              IA
+            </Badge>
+          )}
         </div>
         <Button 
           variant="ghost" 
