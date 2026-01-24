@@ -17,14 +17,20 @@ export function FoodItem({
   onToggleFavorite,
 }: FoodItemProps) {
   const handleFavoriteClick = (e: React.MouseEvent) => {
+    e.preventDefault();
     e.stopPropagation();
     onToggleFavorite?.(food.id);
+  };
+
+  const handleSelect = (e: React.MouseEvent) => {
+    e.preventDefault();
+    onSelect(food);
   };
 
   return (
     <div className="relative group">
       <button
-        onClick={() => onSelect(food)}
+        onClick={handleSelect}
         className="w-full text-left p-3 pr-10 rounded-lg border border-border hover:bg-accent transition-colors"
       >
         <div className="flex items-start justify-between gap-2">

@@ -42,6 +42,7 @@ export function useFoodSearch() {
   }, [debouncedQuery, searchFoods]);
 
   const handleSelectFood = useCallback((food: Food) => {
+    console.log('[FoodSearch] Selecionando alimento:', food.name, 'ID:', food.id);
     setSelectedFood(food);
   }, []);
 

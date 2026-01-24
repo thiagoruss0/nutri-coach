@@ -65,16 +65,20 @@ export function FoodSearchDialog({
   const [isScanningBarcode, setIsScanningBarcode] = useState(false);
   const [isSavingBarcode, setIsSavingBarcode] = useState(false);
 
-  // Sort foods: favorites first
+  // Sort foods: favorites first - use favorites array instead of isFavorite function for stable reference
+  const favoriteIds = useMemo(() => {
+    return new Set(favoriteFoods.map(f => f.id));
+  }, [favoriteFoods]);
+
   const sortedFoods = useMemo(() => {
     return [...foods].sort((a, b) => {
-      const aFav = isFavorite(a.id);
-      const bFav = isFavorite(b.id);
+      const aFav = favoriteIds.has(a.id);
+      const bFav = favoriteIds.has(b.id);
       if (aFav && !bFav) return -1;
       if (!aFav && bFav) return 1;
       return 0;
     });
-  }, [foods, isFavorite]);
+  }, [foods, favoriteIds]);
 
   const hasQuery = query.length >= 2;
 
