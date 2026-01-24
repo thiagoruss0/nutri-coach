@@ -10,7 +10,8 @@ import { useMealItems } from '@/hooks/useMealItems';
 import { Food } from '@/hooks/useFoods';
 import { FoodSearchDialog } from './FoodSearchDialog';
 import { MealFoodsList } from './MealFoodsList';
-import { Check, Pencil, Plus, Utensils, Coffee, Apple, Moon, Dumbbell, Cookie, UtensilsCrossed } from 'lucide-react';
+import { CopyMealDialog } from './CopyMealDialog';
+import { Check, Pencil, Plus, Utensils, Coffee, Apple, Moon, Dumbbell, Cookie, UtensilsCrossed, Copy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { calculateCalories } from '@/utils/nutrition';
@@ -34,6 +35,7 @@ const mealLabels: Record<MealType, { label: string; icon: React.ElementType }> =
 export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal }: MealCardProps) {
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [foodSearchOpen, setFoodSearchOpen] = useState(false);
+  const [copyDialogOpen, setCopyDialogOpen] = useState(false);
   const [protein, setProtein] = useState(consumed?.protein_grams.toString() || '0');
   const [carbs, setCarbs] = useState(consumed?.carbs_grams.toString() || '0');
   const [fat, setFat] = useState(consumed?.fat_grams.toString() || '0');
@@ -160,6 +162,18 @@ export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal }: 
               <Plus className="w-4 h-4" />
               <span className="ml-1 hidden sm:inline">Alimento</span>
             </Button>
+
+            {/* Copy Meal Button - only show if has data */}
+            {hasData && consumed && !consumed.id.startsWith('temp_') && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                title="Copiar refeição para outro dia"
+                onClick={() => setCopyDialogOpen(true)}
+              >
+                <Copy className="w-4 h-4" />
+              </Button>
+            )}
             
             {/* Manual Entry Dialog */}
             <Dialog open={manualDialogOpen} onOpenChange={setManualDialogOpen}>
@@ -267,6 +281,17 @@ export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal }: 
         onSelectFood={handleAddFood}
         mealLabel={label}
       />
+
+      {/* Copy Meal Dialog */}
+      {consumed && !consumed.id.startsWith('temp_') && (
+        <CopyMealDialog
+          open={copyDialogOpen}
+          onOpenChange={setCopyDialogOpen}
+          sourceMeal={consumed}
+          mealType={mealType}
+          mealLabel={label}
+        />
+      )}
     </Card>
   );
 }
