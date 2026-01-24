@@ -111,23 +111,44 @@ export function BodyReportUpload({ onDataExtracted, onCancel }: BodyReportUpload
   };
 
   const handleAnalyze = async () => {
-    if (!file || !user) return;
+    if (!file) return;
 
     setStatus('uploading');
     setErrorMessage(null);
     setRetryCount(0);
 
     try {
+      // Verificar/renovar sessão antes do upload
+      const { data: { session }, error: sessionError } = await supabase.auth.refreshSession();
+      
+      if (sessionError || !session?.user) {
+        log.error('Session refresh failed:', sessionError);
+        throw new Error('Sessão expirada. Por favor, faça login novamente.');
+      }
+      
+      const userId = session.user.id;
+
       // Upload file to storage
       const fileExt = file.name.split('.').pop();
-      const fileName = `${user.id}/${Date.now()}.${fileExt}`;
+      const fileName = `${userId}/${Date.now()}.${fileExt}`;
+
+      log.log('Uploading file:', { userId, fileName, fileSize: file.size, fileType: file.type });
 
       const { error: uploadError } = await supabase.storage
         .from('body-reports')
         .upload(fileName, file);
 
       if (uploadError) {
-        throw new Error('Erro ao fazer upload do arquivo');
+        log.error('Storage upload error:', uploadError);
+        
+        // Detectar erros de RLS especificamente
+        if (uploadError.message?.includes('security') || 
+            uploadError.message?.includes('policy') ||
+            (uploadError as any).statusCode === '403') {
+          throw new Error('Sessão expirada. Faça login novamente.');
+        }
+        
+        throw new Error('Erro ao fazer upload do arquivo. Tente novamente.');
       }
 
       // Convert file to base64 for AI analysis
