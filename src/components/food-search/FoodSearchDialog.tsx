@@ -343,6 +343,7 @@ export function FoodSearchDialog({
             calculatedMacros={calculatedMacros}
             showModeToggle={showModeToggle}
             isAdding={isAdding}
+            isFavorite={isFavorite(selectedFood.id)}
             onModeChange={setInputMode}
             onGramsChange={setGrams}
             onUnitsChange={setUnits}
@@ -352,6 +353,7 @@ export function FoodSearchDialog({
             onDecrementUnits={decrementUnits}
             onConfirm={handleConfirmAdd}
             onBack={clearSelection}
+            onToggleFavorite={toggleFavorite}
           />
         )}
       </DialogContent>

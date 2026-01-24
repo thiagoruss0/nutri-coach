@@ -1,4 +1,4 @@
-import { Loader2, Plus, X } from 'lucide-react';
+import { Loader2, Plus, Star, X } from 'lucide-react';
 import { Food } from '@/hooks/useFoods';
 import { Button } from '@/components/ui/button';
 import { ModeToggle } from './ModeToggle';
@@ -6,6 +6,7 @@ import { QuantitySelector } from './QuantitySelector';
 import { MacroPreview } from './MacroPreview';
 import { getUnitLabelSingular } from '../utils/unitHelpers';
 import { CalculatedMacros } from '../utils/macroCalculations';
+import { cn } from '@/lib/utils';
 
 interface SelectedFoodDetailsProps {
   food: Food;
@@ -16,6 +17,7 @@ interface SelectedFoodDetailsProps {
   calculatedMacros: CalculatedMacros | null;
   showModeToggle: boolean;
   isAdding: boolean;
+  isFavorite?: boolean;
   onModeChange: (mode: 'grams' | 'units') => void;
   onGramsChange: (value: number) => void;
   onUnitsChange: (value: number) => void;
@@ -25,6 +27,7 @@ interface SelectedFoodDetailsProps {
   onDecrementUnits: () => void;
   onConfirm: () => void;
   onBack: () => void;
+  onToggleFavorite?: (foodId: string) => void;
 }
 
 export function SelectedFoodDetails({
@@ -36,6 +39,7 @@ export function SelectedFoodDetails({
   calculatedMacros,
   showModeToggle,
   isAdding,
+  isFavorite = false,
   onModeChange,
   onGramsChange,
   onUnitsChange,
@@ -45,17 +49,36 @@ export function SelectedFoodDetails({
   onDecrementUnits,
   onConfirm,
   onBack,
+  onToggleFavorite,
 }: SelectedFoodDetailsProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="font-medium">{food.name}</p>
-          <p className="text-sm text-muted-foreground">
-            {food.serving_description || `${food.serving_size}${food.serving_unit}`}
-          </p>
+        <div className="flex items-start gap-2">
+          {onToggleFavorite && (
+            <button
+              onClick={() => onToggleFavorite(food.id)}
+              className="p-1 rounded-full hover:bg-yellow-100 dark:hover:bg-yellow-900/30 transition-colors"
+              aria-label={isFavorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+            >
+              <Star 
+                className={cn(
+                  "h-5 w-5 transition-colors",
+                  isFavorite 
+                    ? "fill-yellow-400 text-yellow-400" 
+                    : "text-muted-foreground hover:text-yellow-400"
+                )}
+              />
+            </button>
+          )}
+          <div>
+            <p className="font-medium">{food.name}</p>
+            <p className="text-sm text-muted-foreground">
+              {food.serving_description || `${food.serving_size}${food.serving_unit}`}
+            </p>
+          </div>
         </div>
-        <Button 
+        <Button
           variant="ghost" 
           size="icon"
           onClick={onBack}
