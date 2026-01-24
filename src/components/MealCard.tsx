@@ -164,7 +164,7 @@ export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal }: 
             </Button>
 
             {/* Copy Meal Button - only show if has data */}
-            {hasData && consumed && !consumed.id.startsWith('temp_') && (
+            {hasData && (
               <Button 
                 variant="ghost" 
                 size="sm" 
@@ -283,7 +283,7 @@ export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal }: 
       />
 
       {/* Copy Meal Dialog */}
-      {consumed && !consumed.id.startsWith('temp_') && (
+      {consumed && (
         <CopyMealDialog
           open={copyDialogOpen}
           onOpenChange={setCopyDialogOpen}
