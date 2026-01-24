@@ -82,6 +82,27 @@ export function PhotoComparisonCard({ bodyEvolutionRecords = [] }: PhotoComparis
     }
   }, [datesWithPhotos, date1, date2]);
 
+  // Auto-order dates: ensure date1 (before) is always earlier than date2 (after)
+  const handleDate1Change = (newDate: string) => {
+    if (date2 && newDate > date2) {
+      // Swap: new date1 becomes date2, old date2 becomes date1
+      setDate1(date2);
+      setDate2(newDate);
+    } else {
+      setDate1(newDate);
+    }
+  };
+
+  const handleDate2Change = (newDate: string) => {
+    if (date1 && newDate < date1) {
+      // Swap: new date2 becomes date1, old date1 becomes date2
+      setDate2(date1);
+      setDate1(newDate);
+    } else {
+      setDate2(newDate);
+    }
+  };
+
   const photo1 = date1 ? getPhotoForDateAndType(date1, selectedPhotoType) : undefined;
   const photo2 = date2 ? getPhotoForDateAndType(date2, selectedPhotoType) : undefined;
 
@@ -188,7 +209,7 @@ export function PhotoComparisonCard({ bodyEvolutionRecords = [] }: PhotoComparis
                   <label className="text-sm text-muted-foreground mb-1 block">
                     Data Inicial (Antes)
                   </label>
-                  <Select value={date1} onValueChange={setDate1}>
+                  <Select value={date1} onValueChange={handleDate1Change}>
                     <SelectTrigger>
                       <SelectValue placeholder="Selecionar data" />
                     </SelectTrigger>
@@ -205,7 +226,7 @@ export function PhotoComparisonCard({ bodyEvolutionRecords = [] }: PhotoComparis
                   <label className="text-sm text-muted-foreground mb-1 block">
                     Data Final (Depois)
                   </label>
-                  <Select value={date2} onValueChange={setDate2}>
+                  <Select value={date2} onValueChange={handleDate2Change}>
                     <SelectTrigger>
                       <SelectValue placeholder="Selecionar data" />
                     </SelectTrigger>
