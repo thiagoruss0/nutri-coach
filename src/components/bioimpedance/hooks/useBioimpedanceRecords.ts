@@ -42,7 +42,7 @@ export function useBioimpedanceRecords() {
       
       const { error } = await supabase
         .from('body_evolution')
-        .insert({
+        .upsert({
           user_id: user.id,
           date: recordDate,
           weight: data.weight,
@@ -58,6 +58,8 @@ export function useBioimpedanceRecords() {
           inbody_score: data.inbody_score,
           report_source: data.report_source,
           report_file_path: filePath,
+        }, { 
+          onConflict: 'user_id,date'
         });
       
       if (error) throw error;
