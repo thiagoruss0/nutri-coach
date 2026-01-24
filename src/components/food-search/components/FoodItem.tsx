@@ -53,8 +53,7 @@ export function FoodItem({
           onClick={handleFavoriteClick}
           className={cn(
             "absolute top-3 right-3 p-1 rounded-full transition-colors",
-            "hover:bg-yellow-100 dark:hover:bg-yellow-900/30",
-            isFavorite ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+            "hover:bg-yellow-100 dark:hover:bg-yellow-900/30"
           )}
           aria-label={isFavorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
         >
@@ -63,7 +62,7 @@ export function FoodItem({
               "h-4 w-4 transition-colors",
               isFavorite 
                 ? "fill-yellow-400 text-yellow-400" 
-                : "text-muted-foreground hover:text-yellow-400"
+                : "text-muted-foreground/50 hover:text-yellow-400"
             )}
           />
         </button>
