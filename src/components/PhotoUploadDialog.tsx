@@ -149,6 +149,10 @@ export function PhotoUploadDialog({ open, onOpenChange }: PhotoUploadDialogProps
     
     setSelectedFile(null);
     setPreviewUrl(null);
+    setNotes('');
+    setPhotoType('front');
+    setDate(new Date());
+    
     if (cameraInputRef.current) {
       cameraInputRef.current.value = '';
     }
@@ -156,6 +160,13 @@ export function PhotoUploadDialog({ open, onOpenChange }: PhotoUploadDialogProps
       galleryInputRef.current.value = '';
     }
   };
+
+  // Garantir que ao abrir o dialog, a data seja sempre o dia atual
+  useEffect(() => {
+    if (open) {
+      setDate(new Date());
+    }
+  }, [open]);
 
   const handleSubmit = async () => {
     if (!selectedFile || !date) return;
@@ -167,11 +178,8 @@ export function PhotoUploadDialog({ open, onOpenChange }: PhotoUploadDialogProps
       notes: notes || undefined,
     });
 
-    // Reset form
+    // clearSelection já reseta todos os campos
     clearSelection();
-    setNotes('');
-    setPhotoType('front');
-    setDate(new Date());
     onOpenChange(false);
   };
 
