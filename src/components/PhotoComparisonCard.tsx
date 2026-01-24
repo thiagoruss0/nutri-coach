@@ -75,8 +75,10 @@ export function PhotoComparisonCard({ bodyEvolutionRecords = [] }: PhotoComparis
     if (datesWithPhotos.length >= 2 && !date1 && !date2) {
       setDate1(datesWithPhotos[datesWithPhotos.length - 1]); // oldest
       setDate2(datesWithPhotos[0]); // newest
-    } else if (datesWithPhotos.length === 1 && !date1) {
+    } else if (datesWithPhotos.length === 1 && !date1 && !date2) {
+      // Quando só há uma data, definir ambas explicitamente
       setDate1(datesWithPhotos[0]);
+      setDate2(datesWithPhotos[0]);
     }
   }, [datesWithPhotos, date1, date2]);
 
@@ -173,6 +175,13 @@ export function PhotoComparisonCard({ bodyEvolutionRecords = [] }: PhotoComparis
                 </TabsList>
               </Tabs>
 
+              {/* Single date warning */}
+              {datesWithPhotos.length === 1 && (
+                <div className="bg-muted/50 rounded-lg p-4 text-center text-sm text-muted-foreground">
+                  <p>Adicione fotos de outras datas para comparar sua evolução.</p>
+                </div>
+              )}
+
               {/* Date Selectors */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -201,11 +210,13 @@ export function PhotoComparisonCard({ bodyEvolutionRecords = [] }: PhotoComparis
                       <SelectValue placeholder="Selecionar data" />
                     </SelectTrigger>
                     <SelectContent>
-                      {datesWithPhotos.map((date) => (
-                        <SelectItem key={date} value={date}>
-                          {formatDate(date)}
-                        </SelectItem>
-                      ))}
+                      {datesWithPhotos
+                        .filter(date => datesWithPhotos.length === 1 || date !== date1)
+                        .map((date) => (
+                          <SelectItem key={date} value={date}>
+                            {formatDate(date)}
+                          </SelectItem>
+                        ))}
                     </SelectContent>
                   </Select>
                 </div>
