@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Apple } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -8,11 +8,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Food, useFoods } from '@/hooks/useFoods';
+import { useFoodFavorites } from '@/hooks/useFoodFavorites';
 import { useFoodSearch } from './hooks/useFoodSearch';
 import { useNutritionScanner } from './hooks/useNutritionScanner';
 import { useQuantityCalculation } from './hooks/useQuantityCalculation';
 import { SearchInput } from './components/SearchInput';
 import { FoodList } from './components/FoodList';
+import { FavoritesList } from './components/FavoritesList';
 import { SelectedFoodDetails } from './components/SelectedFoodDetails';
 import { CustomFoodForm } from './components/CustomFoodForm';
 import { NutritionLabelScanner } from './components/NutritionLabelScanner';
@@ -57,10 +59,24 @@ export function FoodSearchDialog({
   } = useFoodSearch();
 
   const { addCustomFood } = useFoods();
+  const { favoriteFoods, isLoading: loadingFavorites, isFavorite, toggleFavorite } = useFoodFavorites();
   const scanner = useNutritionScanner();
   const [isScanning, setIsScanning] = useState(false);
   const [isScanningBarcode, setIsScanningBarcode] = useState(false);
   const [isSavingBarcode, setIsSavingBarcode] = useState(false);
+
+  // Sort foods: favorites first
+  const sortedFoods = useMemo(() => {
+    return [...foods].sort((a, b) => {
+      const aFav = isFavorite(a.id);
+      const bFav = isFavorite(b.id);
+      if (aFav && !bFav) return -1;
+      if (!aFav && bFav) return 1;
+      return 0;
+    });
+  }, [foods, isFavorite]);
+
+  const hasQuery = query.length >= 2;
 
   const {
     grams,
@@ -294,17 +310,28 @@ export function FoodSearchDialog({
               onQueryChange={setQuery}
               loading={loading}
             />
-            <FoodList
-              query={query}
-              foods={foods}
-              loading={loading}
-              error={error}
-              onSelectFood={handleSelectFood}
-              onCreateCustom={handleStartCustomFood}
-              onScanLabel={handleStartScanner}
-              onScanBarcode={handleStartBarcodeScanner}
-              onRetry={handleRetry}
-            />
+            {!hasQuery ? (
+              <FavoritesList
+                favorites={favoriteFoods}
+                isLoading={loadingFavorites}
+                onSelectFood={handleSelectFood}
+                onToggleFavorite={toggleFavorite}
+              />
+            ) : (
+              <FoodList
+                query={query}
+                foods={sortedFoods}
+                loading={loading}
+                error={error}
+                onSelectFood={handleSelectFood}
+                onCreateCustom={handleStartCustomFood}
+                onScanLabel={handleStartScanner}
+                onScanBarcode={handleStartBarcodeScanner}
+                onRetry={handleRetry}
+                isFavorite={isFavorite}
+                onToggleFavorite={toggleFavorite}
+              />
+            )}
           </>
         ) : (
           <SelectedFoodDetails
