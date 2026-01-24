@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -17,6 +17,7 @@ export function useBioimpedanceRecords() {
   const [extractedData, setExtractedData] = useState<ExtractedData | null>(null);
   const [filePath, setFilePath] = useState<string | null>(null);
   const [validationWarnings, setValidationWarnings] = useState<string[]>([]);
+  const [existingRecordDate, setExistingRecordDate] = useState<string | null>(null);
 
   const { data: records = [], isLoading } = useQuery({
     queryKey: ['body-evolution', user?.id],
@@ -106,12 +107,32 @@ export function useBioimpedanceRecords() {
     setExtractedData(null);
     setFilePath(null);
     setValidationWarnings([]);
+    setExistingRecordDate(null);
   };
 
-  const handleDataExtracted = (data: ExtractedData, path: string, warnings?: string[]) => {
+  const checkExistingRecord = useCallback(async (date: string): Promise<boolean> => {
+    if (!user?.id) return false;
+    
+    const { data } = await supabase
+      .from('body_evolution')
+      .select('id, date')
+      .eq('user_id', user.id)
+      .eq('date', date)
+      .maybeSingle();
+    
+    return !!data;
+  }, [user?.id]);
+
+  const handleDataExtracted = async (data: ExtractedData, path: string, warnings?: string[]) => {
     setExtractedData(data);
     setFilePath(path);
     setValidationWarnings(warnings || []);
+    
+    // Check if record exists for this date
+    const recordDate = data.date || format(new Date(), 'yyyy-MM-dd');
+    const exists = await checkExistingRecord(recordDate);
+    setExistingRecordDate(exists ? recordDate : null);
+    
     setUploadStep('review');
   };
 
@@ -124,6 +145,7 @@ export function useBioimpedanceRecords() {
     setUploadStep,
     extractedData,
     validationWarnings,
+    existingRecordDate,
     filePath,
     saveMutation,
     deleteMutation,

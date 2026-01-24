@@ -30,6 +30,7 @@ export default function Bioimpedance() {
     setUploadStep,
     extractedData,
     validationWarnings,
+    existingRecordDate,
     saveMutation,
     deleteMutation,
     resetDialog,
@@ -121,6 +122,7 @@ export default function Bioimpedance() {
             uploadStep={uploadStep}
             extractedData={extractedData}
             validationWarnings={validationWarnings}
+            existingRecordDate={existingRecordDate}
             onDataExtracted={handleDataExtracted}
             onConfirm={(data) => saveMutation.mutate(data)}
             onCancel={resetDialog}
