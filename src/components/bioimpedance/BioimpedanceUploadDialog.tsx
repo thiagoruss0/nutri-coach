@@ -11,6 +11,7 @@ interface BioimpedanceUploadDialogProps {
   uploadStep: 'upload' | 'review';
   extractedData: ExtractedData | null;
   validationWarnings: string[];
+  existingRecordDate?: string | null;
   onDataExtracted: (data: ExtractedData, path: string, warnings?: string[]) => void;
   onConfirm: (data: ExtractedData) => void;
   onCancel: () => void;
@@ -24,6 +25,7 @@ export function BioimpedanceUploadDialog({
   uploadStep,
   extractedData,
   validationWarnings,
+  existingRecordDate,
   onDataExtracted,
   onConfirm,
   onCancel,
@@ -56,6 +58,7 @@ export function BioimpedanceUploadDialog({
           <ExtractedDataReview
             data={extractedData}
             validationWarnings={validationWarnings}
+            existingRecordDate={existingRecordDate}
             onConfirm={onConfirm}
             onCancel={onBackToUpload}
             saving={saving}

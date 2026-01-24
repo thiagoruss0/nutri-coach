@@ -4,8 +4,19 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { CheckCircle, Edit2, AlertTriangle } from 'lucide-react';
+import { CheckCircle, Edit2, AlertTriangle, RefreshCw } from 'lucide-react';
 import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 interface ExtractedData {
   report_source: string | null;
@@ -26,17 +37,26 @@ interface ExtractedData {
 interface ExtractedDataReviewProps {
   data: ExtractedData;
   validationWarnings?: string[];
+  existingRecordDate?: string | null;
   onConfirm: (data: ExtractedData) => void;
   onCancel: () => void;
   saving: boolean;
 }
 
-export function ExtractedDataReview({ data, validationWarnings = [], onConfirm, onCancel, saving }: ExtractedDataReviewProps) {
+export function ExtractedDataReview({ 
+  data, 
+  validationWarnings = [], 
+  existingRecordDate,
+  onConfirm, 
+  onCancel, 
+  saving 
+}: ExtractedDataReviewProps) {
   const [editedData, setEditedData] = useState<ExtractedData>({
     ...data,
     date: data.date || format(new Date(), 'yyyy-MM-dd'),
   });
   const [isEditing, setIsEditing] = useState(false);
+  const [showReplaceDialog, setShowReplaceDialog] = useState(false);
 
   const updateField = (field: keyof ExtractedData, value: string | number | null) => {
     setEditedData(prev => ({ ...prev, [field]: value }));
@@ -73,6 +93,19 @@ export function ExtractedDataReview({ data, validationWarnings = [], onConfirm, 
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        {existingRecordDate && (
+          <div className="bg-warning/10 border border-warning/30 rounded-lg p-3">
+            <p className="text-sm font-medium text-warning flex items-center gap-2">
+              <RefreshCw className="w-4 h-4" />
+              Registro existente será substituído
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Já existe um exame salvo para {format(new Date(existingRecordDate + 'T12:00:00'), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}. 
+              Ao confirmar, os dados anteriores serão substituídos.
+            </p>
+          </div>
+        )}
+
         {validationWarnings.length > 0 && (
           <div className="bg-warning/10 border border-warning/30 rounded-lg p-3">
             <p className="text-sm font-medium text-warning flex items-center gap-2">
@@ -139,13 +172,39 @@ export function ExtractedDataReview({ data, validationWarnings = [], onConfirm, 
             Cancelar
           </Button>
           <Button
-            onClick={() => onConfirm(editedData)}
+            onClick={() => {
+              if (existingRecordDate) {
+                setShowReplaceDialog(true);
+              } else {
+                onConfirm(editedData);
+              }
+            }}
             className="flex-1 gradient-primary"
             disabled={!editedData.weight || saving}
           >
-            {saving ? 'Salvando...' : 'Salvar Registro'}
+            {saving ? 'Salvando...' : existingRecordDate ? 'Substituir Dados' : 'Salvar Registro'}
           </Button>
         </div>
+
+        <AlertDialog open={showReplaceDialog} onOpenChange={setShowReplaceDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Substituir exame existente?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Já existe um exame salvo para esta data. Ao confirmar, todos os dados do exame anterior serão substituídos pelos novos dados extraídos. Esta ação não pode ser desfeita.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction 
+                onClick={() => onConfirm(editedData)}
+                className="bg-warning hover:bg-warning/90"
+              >
+                Sim, substituir
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </CardContent>
     </Card>
   );
