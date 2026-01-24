@@ -1,6 +1,7 @@
 export * from './SearchInput';
 export * from './FoodItem';
 export * from './FoodList';
+export * from './FavoritesList';
 export * from './ModeToggle';
 export * from './QuantitySelector';
 export * from './MacroPreview';

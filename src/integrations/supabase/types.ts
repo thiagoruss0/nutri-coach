@@ -116,6 +116,35 @@ export type Database = {
         }
         Relationships: []
       }
+      food_favorites: {
+        Row: {
+          created_at: string | null
+          food_id: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          food_id: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          food_id?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "food_favorites_food_id_fkey"
+            columns: ["food_id"]
+            isOneToOne: false
+            referencedRelation: "foods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       foods: {
         Row: {
           barcode: string | null

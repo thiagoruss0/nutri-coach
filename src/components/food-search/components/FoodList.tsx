@@ -14,6 +14,8 @@ interface FoodListProps {
   onScanLabel?: () => void;
   onScanBarcode?: () => void;
   onRetry?: () => void;
+  isFavorite?: (foodId: string) => boolean;
+  onToggleFavorite?: (foodId: string) => void;
 }
 
 export function FoodList({ 
@@ -26,6 +28,8 @@ export function FoodList({
   onScanLabel,
   onScanBarcode,
   onRetry,
+  isFavorite,
+  onToggleFavorite,
 }: FoodListProps) {
   const hasQuery = query.length >= 2;
   const hasResults = foods.length > 0;
@@ -106,7 +110,9 @@ export function FoodList({
               <FoodItem 
                 key={food.id} 
                 food={food} 
-                onSelect={onSelectFood} 
+                onSelect={onSelectFood}
+                isFavorite={isFavorite?.(food.id)}
+                onToggleFavorite={onToggleFavorite}
               />
             ))}
           </div>
