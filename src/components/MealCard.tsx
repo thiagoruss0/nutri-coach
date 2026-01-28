@@ -21,6 +21,7 @@ interface MealCardProps {
   planned: { protein: number; carbs: number; fat: number };
   onSave: (macros: { protein: number; carbs: number; fat: number }) => void;
   onEnsureMeal: () => Promise<ConsumedMeal | null>;
+  supperEnabled?: boolean;
 }
 
 const mealLabels: Record<MealType, { label: string; icon: React.ElementType }> = {
@@ -32,7 +33,7 @@ const mealLabels: Record<MealType, { label: string; icon: React.ElementType }> =
   supper: { label: 'Ceia', icon: Cookie },
 };
 
-export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal }: MealCardProps) {
+export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal, supperEnabled = false }: MealCardProps) {
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [foodSearchOpen, setFoodSearchOpen] = useState(false);
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
@@ -290,6 +291,7 @@ export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal }: 
           sourceMeal={consumed}
           mealType={mealType}
           mealLabel={label}
+          supperEnabled={supperEnabled}
         />
       )}
     </Card>
