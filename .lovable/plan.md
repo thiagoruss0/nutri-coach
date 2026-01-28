@@ -1,170 +1,119 @@
 
+## Análise do Sistema de Macros
 
-## Plano: Corrigir Funcionalidade "Copiar Refeição de Outro Dia"
+### Resultado da Análise
 
-### Entendimento do Problema
-A funcionalidade atual está invertida:
-- **Atual**: Copia a refeição atual PARA outro dia (só aparece se já tem dados)
-- **Esperado**: Importa uma refeição DE outro dia PARA o dia atual (deve aparecer sempre)
+Após investigação detalhada do código e banco de dados, identifiquei:
 
-### Mudanças Necessárias
+**Cálculos de Macros: CORRETOS**
 
-#### 1. Botão Sempre Visível
-O botão de copiar deve aparecer em **todas as refeições**, não apenas nas que já têm dados, pois o objetivo é **buscar dados de outro dia**.
+Todos os cálculos estão implementados corretamente:
+- Multiplicador baseado em gramas vs serving_size
+- Somas de proteínas, carboidratos e gorduras
+- Cálculo de calorias (P*4 + C*4 + G*9)
 
-#### 2. Alterar Legenda
-- De: "Copiar refeição para outro dia"
-- Para: "Copiar refeição de outro dia"
+**Sincronização com Banco: CORRETA**
 
-#### 3. Inverter Lógica do Dialog
-O dialog precisa ser ajustado para:
-- **Fonte**: Selecionar uma data **anterior** e ver as refeições desse dia
-- **Destino**: A refeição atual (dia e tipo já definidos)
+A query SQL confirmou que os dados estão salvos corretamente. O breakfast copiado de 28/jan tem:
+- Proteínas: 19.6g (soma dos itens = 19.6g)
+- Carboidratos: 18.9g (soma dos itens = 18.9g)  
+- Gorduras: 14.5g (soma dos itens = 14.5g)
+
+---
+
+### Problema Identificado: Atualização da UI
+
+O problema está no **timing do refetch** após a cópia:
+
+1. `CopyMealDialog` salva os dados no banco
+2. Chama `onCopyComplete()` que executa:
+   - `refetch()` - busca items do meal antigo (ID pode ser null)
+   - `onRefetchMeals()` - busca meals atualizados
+3. O `refetch()` dos items é chamado **antes** do estado ter o novo `consumed.id`
+
+O `useMealItems` usa o `consumed?.id` como dependência, mas quando a refeição é nova (não existia antes da cópia), esse ID ainda é `null` no momento do refetch.
+
+---
+
+### Correção Necessária
+
+Inverter a ordem e aguardar o refetch de meals completar:
+
+```
+┌──────────────────────────────────────────────────────┐
+│  Fluxo Atual (com bug)                              │
+├──────────────────────────────────────────────────────┤
+│  1. CopyMealDialog → upsert consumed_meals          │
+│  2. CopyMealDialog → insert meal_food_items         │
+│  3. onCopyComplete()                                │
+│     ├── refetch() [items] ← consumed.id ainda null  │
+│     └── onRefetchMeals() [meals]                    │
+│  4. MealCard re-render com novo consumed.id         │
+│  5. useMealItems useEffect detecta novo ID          │
+│  6. Mas items já foi "refetchado" com ID errado     │
+└──────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────┐
+│  Fluxo Corrigido                                    │
+├──────────────────────────────────────────────────────┤
+│  1. CopyMealDialog → upsert consumed_meals          │
+│  2. CopyMealDialog → insert meal_food_items         │
+│  3. onCopyComplete()                                │
+│     └── onRefetchMeals() [meals] ← primeiro!        │
+│  4. MealCard re-render com novo consumed.id         │
+│  5. useMealItems useEffect detecta novo ID          │
+│  6. useMealItems busca items com ID correto         │
+│     (reativo via useEffect, não via refetch manual) │
+└──────────────────────────────────────────────────────┘
+```
+
+---
+
+### Alterações Técnicas
+
+**Arquivo: `src/components/MealCard.tsx`**
+
+Remover o `refetch()` manual do `onCopyComplete` - o `useEffect` do `useMealItems` já é reativo ao `consumedMealId`:
+
+```typescript
+// Antes:
+onCopyComplete={() => {
+  refetch(); // Refetch items - PROBLEMA: ID pode ser inválido
+  onRefetchMeals?.(); // Refetch consumed meals
+}}
+
+// Depois:
+onCopyComplete={() => {
+  onRefetchMeals?.(); // Refetch consumed meals
+  // O useEffect do useMealItems vai reagir automaticamente
+  // quando o consumed.id mudar após o re-render
+}}
+```
+
+---
 
 ### Arquivos a Modificar
 
 | Arquivo | Alteração |
 |---------|-----------|
-| `src/components/MealCard.tsx` | Mover botão para fora da condição `hasData`, alterar title |
-| `src/components/CopyMealDialog.tsx` | Inverter lógica: buscar dados de outra data para o dia atual |
+| `src/components/MealCard.tsx` | Remover `refetch()` do `onCopyComplete`, manter apenas `onRefetchMeals()` |
 
 ---
 
-### Alterações Detalhadas
+### Por Que Funciona
 
-#### `src/components/MealCard.tsx`
+O `useMealItems` tem um `useEffect` que reage a mudanças no `consumedMealId`:
 
-**Antes (linha 167-177):**
-```tsx
-{/* Copy Meal Button - only show if has data */}
-{hasData && (
-  <Button 
-    variant="ghost" 
-    size="sm" 
-    title="Copiar refeição para outro dia"
-    onClick={() => setCopyDialogOpen(true)}
-  >
-    <Copy className="w-4 h-4" />
-  </Button>
-)}
+```typescript
+useEffect(() => {
+  if (!consumedMealId || !user) {
+    setItems([]);
+    return;
+  }
+  // ... fetch items
+}, [consumedMealId, user?.id]); // Dependência no ID
 ```
 
-**Depois:**
-```tsx
-{/* Copy Meal Button - always visible */}
-<Button 
-  variant="ghost" 
-  size="sm" 
-  title="Copiar refeição de outro dia"
-  onClick={() => setCopyDialogOpen(true)}
->
-  <Copy className="w-4 h-4" />
-</Button>
-```
+Quando `onRefetchMeals()` atualiza o estado `meals`, o `MealCard` recebe um novo `consumed` via props, passando o novo `consumed.id` para `useMealItems`. O `useEffect` detecta a mudança e busca automaticamente os items corretos.
 
-**Remover condição `consumed &&` (linhas 287-295):**
-```tsx
-{/* Antes: {consumed && ( */}
-<CopyMealDialog
-  open={copyDialogOpen}
-  onOpenChange={setCopyDialogOpen}
-  currentDate={date}      // Nova prop: data atual
-  targetMealType={mealType}  // Renomear: tipo de refeição destino
-  mealLabel={label}
-  supperEnabled={supperEnabled}
-  onCopyComplete={refetch}  // Nova prop: callback após copiar
-/>
-```
-
----
-
-#### `src/components/CopyMealDialog.tsx`
-
-Reescrever para inverter a lógica:
-
-**Novas Props:**
-```tsx
-interface CopyMealDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  currentDate: string;        // Data destino (atual)
-  targetMealType: MealType;   // Tipo de refeição destino
-  mealLabel: string;
-  supperEnabled?: boolean;
-  onCopyComplete?: () => void;
-}
-```
-
-**Nova Interface:**
-```
-┌─────────────────────────────────────────────────────┐
-│  📋 Copiar Refeição de Outro Dia            [X]    │
-├─────────────────────────────────────────────────────┤
-│                                                     │
-│  Copiar para:                                       │
-│  ┌─────────────────────────────────────────────┐   │
-│  │ 📅 Terça-feira, 28 de janeiro              │   │
-│  │ 🍽️ Almoço                                   │   │
-│  └─────────────────────────────────────────────┘   │
-│                                                     │
-│  Buscar de qual data?                               │
-│  ┌─────────────────────────────────────────────┐   │
-│  │ 📅 Selecione a data                    ▼    │   │
-│  └─────────────────────────────────────────────┘   │
-│                                                     │
-│  Refeição de origem:                                │
-│  ┌─────────────────────────────────────────────┐   │
-│  │ 🍽️ Almoço                             ▼    │   │
-│  └─────────────────────────────────────────────┘   │
-│                                                     │
-│  Dados encontrados:                                 │
-│  ┌─────────────────────────────────────────────┐   │
-│  │ 32g P | 45g C | 12g G | 3 alimentos        │   │
-│  └─────────────────────────────────────────────┘   │
-│                                                     │
-│  ⚠️ Substituirá os alimentos existentes            │
-│                                                     │
-│        [ Cancelar ]    [ Copiar Refeição ]         │
-└─────────────────────────────────────────────────────┘
-```
-
-**Nova Lógica:**
-1. Usuário seleciona a **data de origem** (calendário - datas passadas)
-2. Usuário seleciona o **tipo de refeição de origem** (dropdown)
-3. Sistema busca os dados dessa refeição e mostra preview
-4. Ao confirmar, copia os dados para a refeição atual
-
----
-
-### Fluxo do Usuário
-
-1. Usuário está no Dashboard, dia 28/jan
-2. Clica no botão 📋 do **Almoço** (mesmo sem dados)
-3. Dialog abre mostrando "Copiar para: Almoço de 28/jan"
-4. Usuário seleciona "27 de janeiro" no calendário
-5. Seleciona "Almoço" como refeição de origem
-6. Sistema mostra preview: "32g P | 45g C | 12g G"
-7. Clica em "Copiar Refeição"
-8. Dados são copiados para o Almoço de hoje
-9. Toast: "Almoço de 27/jan copiado com sucesso!"
-
----
-
-### Prop Adicional no MealCard
-
-Precisamos passar a data atual para o MealCard:
-
-**`src/components/MealsSection.tsx`:**
-```tsx
-<MealCard
-  key={mealType}
-  mealType={mealType}
-  consumed={getMealByType(mealType)}
-  planned={planned}
-  onSave={(macros) => handleSave(mealType, macros)}
-  onEnsureMeal={() => consumedMealsData.ensureMeal(mealType)}
-  supperEnabled={config.supper_enabled ?? false}
-  date={date}  // Nova prop
-/>
-```
-
+O `refetch()` manual não é necessário e estava causando uma busca com o ID antigo (ou null).
