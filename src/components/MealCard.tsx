@@ -22,6 +22,7 @@ interface MealCardProps {
   onSave: (macros: { protein: number; carbs: number; fat: number }) => void;
   onEnsureMeal: () => Promise<ConsumedMeal | null>;
   supperEnabled?: boolean;
+  date: string;
 }
 
 const mealLabels: Record<MealType, { label: string; icon: React.ElementType }> = {
@@ -33,7 +34,7 @@ const mealLabels: Record<MealType, { label: string; icon: React.ElementType }> =
   supper: { label: 'Ceia', icon: Cookie },
 };
 
-export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal, supperEnabled = false }: MealCardProps) {
+export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal, supperEnabled = false, date }: MealCardProps) {
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [foodSearchOpen, setFoodSearchOpen] = useState(false);
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
@@ -164,17 +165,15 @@ export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal, su
               <span className="ml-1 hidden sm:inline">Alimento</span>
             </Button>
 
-            {/* Copy Meal Button - only show if has data */}
-            {hasData && (
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                title="Copiar refeição para outro dia"
-                onClick={() => setCopyDialogOpen(true)}
-              >
-                <Copy className="w-4 h-4" />
-              </Button>
-            )}
+            {/* Copy Meal Button - always visible */}
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              title="Copiar refeição de outro dia"
+              onClick={() => setCopyDialogOpen(true)}
+            >
+              <Copy className="w-4 h-4" />
+            </Button>
             
             {/* Manual Entry Dialog */}
             <Dialog open={manualDialogOpen} onOpenChange={setManualDialogOpen}>
@@ -284,16 +283,15 @@ export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal, su
       />
 
       {/* Copy Meal Dialog */}
-      {consumed && (
-        <CopyMealDialog
-          open={copyDialogOpen}
-          onOpenChange={setCopyDialogOpen}
-          sourceMeal={consumed}
-          mealType={mealType}
-          mealLabel={label}
-          supperEnabled={supperEnabled}
-        />
-      )}
+      <CopyMealDialog
+        open={copyDialogOpen}
+        onOpenChange={setCopyDialogOpen}
+        currentDate={date}
+        targetMealType={mealType}
+        mealLabel={label}
+        supperEnabled={supperEnabled}
+        onCopyComplete={refetch}
+      />
     </Card>
   );
 }
