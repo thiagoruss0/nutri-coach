@@ -292,8 +292,7 @@ export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal, su
         mealLabel={label}
         supperEnabled={supperEnabled}
         onCopyComplete={() => {
-          refetch(); // Refetch items
-          onRefetchMeals?.(); // Refetch consumed meals
+          onRefetchMeals?.(); // Refetch consumed meals - useMealItems reage automaticamente ao novo consumed.id
         }}
       />
     </Card>
