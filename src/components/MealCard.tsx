@@ -23,6 +23,7 @@ interface MealCardProps {
   onEnsureMeal: () => Promise<ConsumedMeal | null>;
   supperEnabled?: boolean;
   date: string;
+  onRefetchMeals?: () => void;
 }
 
 const mealLabels: Record<MealType, { label: string; icon: React.ElementType }> = {
@@ -34,7 +35,7 @@ const mealLabels: Record<MealType, { label: string; icon: React.ElementType }> =
   supper: { label: 'Ceia', icon: Cookie },
 };
 
-export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal, supperEnabled = false, date }: MealCardProps) {
+export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal, supperEnabled = false, date, onRefetchMeals }: MealCardProps) {
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [foodSearchOpen, setFoodSearchOpen] = useState(false);
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
@@ -290,7 +291,10 @@ export function MealCard({ mealType, consumed, planned, onSave, onEnsureMeal, su
         targetMealType={mealType}
         mealLabel={label}
         supperEnabled={supperEnabled}
-        onCopyComplete={refetch}
+        onCopyComplete={() => {
+          refetch(); // Refetch items
+          onRefetchMeals?.(); // Refetch consumed meals
+        }}
       />
     </Card>
   );
