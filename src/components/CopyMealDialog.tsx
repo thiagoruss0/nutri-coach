@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Calendar } from '@/components/ui/calendar';
@@ -15,7 +15,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { CalendarIcon, Copy, Loader2 } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { CalendarIcon, Copy, Loader2, AlertTriangle, Coffee, Utensils, Apple, Moon, Dumbbell, Cookie } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -28,7 +35,17 @@ interface CopyMealDialogProps {
   sourceMeal: ConsumedMeal;
   mealType: MealType;
   mealLabel: string;
+  supperEnabled?: boolean;
 }
+
+const mealLabels: Record<MealType, { label: string; icon: React.ElementType }> = {
+  post_workout: { label: 'Pós-Treino', icon: Dumbbell },
+  breakfast: { label: 'Café da Manhã', icon: Coffee },
+  lunch: { label: 'Almoço', icon: Utensils },
+  snack: { label: 'Lanche', icon: Apple },
+  dinner: { label: 'Jantar', icon: Moon },
+  supper: { label: 'Ceia', icon: Cookie },
+};
 
 export function CopyMealDialog({
   open,
@@ -36,20 +53,43 @@ export function CopyMealDialog({
   sourceMeal,
   mealType,
   mealLabel,
+  supperEnabled = false,
 }: CopyMealDialogProps) {
   const { user } = useAuth();
+  const [targetMealType, setTargetMealType] = useState<MealType>(mealType);
   const [targetDate, setTargetDate] = useState<Date | undefined>(undefined);
   const [copying, setCopying] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
 
-  const handleCopy = async () => {
-    if (!user || !targetDate || !sourceMeal) return;
+  // Reset target meal type when dialog opens with different source
+  useEffect(() => {
+    if (open) {
+      setTargetMealType(mealType);
+    }
+  }, [open, mealType]);
 
-    const targetDateString = format(targetDate, 'yyyy-MM-dd');
-    
-    // Don't allow copying to the same date
-    if (targetDateString === sourceMeal.date) {
-      toast.error('Selecione uma data diferente');
+  // Available meal types based on supper setting
+  const availableMealTypes = useMemo(() => {
+    const allTypes: MealType[] = ['post_workout', 'breakfast', 'lunch', 'snack', 'dinner'];
+    if (supperEnabled) {
+      allTypes.push('supper');
+    }
+    return allTypes;
+  }, [supperEnabled]);
+
+  // Check if current selection is valid
+  const targetDateString = targetDate ? format(targetDate, 'yyyy-MM-dd') : null;
+  const isSameTarget = targetDateString === sourceMeal.date && targetMealType === mealType;
+  const canCopy = targetDate && !isSameTarget;
+
+  // Check if same day but different meal (valid scenario)
+  const isSameDayDifferentMeal = targetDateString === sourceMeal.date && targetMealType !== mealType;
+
+  const handleCopy = async () => {
+    if (!user || !targetDate || !targetDateString) return;
+
+    if (isSameTarget) {
+      toast.error('Selecione uma data ou refeição diferente');
       return;
     }
 
@@ -62,7 +102,7 @@ export function CopyMealDialog({
         .upsert({
           user_id: user.id,
           date: targetDateString,
-          meal_type: mealType,
+          meal_type: targetMealType,
           protein_grams: sourceMeal.protein_grams,
           carbs_grams: sourceMeal.carbs_grams,
           fat_grams: sourceMeal.fat_grams,
@@ -111,7 +151,8 @@ export function CopyMealDialog({
         if (insertError) throw insertError;
       }
 
-      toast.success(`${mealLabel} copiado para ${format(targetDate, "dd 'de' MMMM", { locale: ptBR })}`);
+      const targetMealLabel = mealLabels[targetMealType].label;
+      toast.success(`${mealLabel} copiado para ${targetMealLabel} de ${format(targetDate, "dd 'de' MMMM", { locale: ptBR })}`);
       onOpenChange(false);
       setTargetDate(undefined);
     } catch (error) {
@@ -126,20 +167,21 @@ export function CopyMealDialog({
     if (!newOpen) {
       setTargetDate(undefined);
       setCalendarOpen(false);
+      setTargetMealType(mealType);
     }
     onOpenChange(newOpen);
   };
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-[400px]">
+      <DialogContent className="sm:max-w-[420px]">
         <DialogHeader>
           <DialogTitle className="font-display text-2xl flex items-center gap-2">
             <Copy className="w-5 h-5 text-primary" />
             Copiar {mealLabel}
           </DialogTitle>
           <DialogDescription>
-            Selecione a data para onde deseja copiar esta refeição.
+            Escolha a refeição e data destino para copiar.
           </DialogDescription>
         </DialogHeader>
 
@@ -150,6 +192,7 @@ export function CopyMealDialog({
             <p className="font-medium">
               {format(new Date(sourceMeal.date + 'T12:00:00'), "EEEE, dd 'de' MMMM", { locale: ptBR })}
             </p>
+            <p className="text-muted-foreground text-xs mt-0.5">{mealLabel}</p>
             <div className="flex gap-3 mt-2 text-xs text-muted-foreground">
               <span className="text-protein">{sourceMeal.protein_grams.toFixed(0)}g P</span>
               <span className="text-carbs">{sourceMeal.carbs_grams.toFixed(0)}g C</span>
@@ -157,9 +200,42 @@ export function CopyMealDialog({
             </div>
           </div>
 
+          {/* Target meal type selector */}
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Refeição destino:</label>
+            <Select value={targetMealType} onValueChange={(v) => setTargetMealType(v as MealType)}>
+              <SelectTrigger className="w-full">
+                <SelectValue>
+                  {(() => {
+                    const { label, icon: Icon } = mealLabels[targetMealType];
+                    return (
+                      <span className="flex items-center gap-2">
+                        <Icon className="w-4 h-4" />
+                        {label}
+                      </span>
+                    );
+                  })()}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {availableMealTypes.map((type) => {
+                  const { label, icon: Icon } = mealLabels[type];
+                  return (
+                    <SelectItem key={type} value={type}>
+                      <span className="flex items-center gap-2">
+                        <Icon className="w-4 h-4" />
+                        {label}
+                      </span>
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+
           {/* Target date picker */}
           <div className="space-y-2">
-            <label className="text-sm font-medium">Copiar para:</label>
+            <label className="text-sm font-medium">Data destino:</label>
             <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
               <PopoverTrigger asChild>
                 <Button
@@ -186,8 +262,12 @@ export function CopyMealDialog({
                     setCalendarOpen(false);
                   }}
                   disabled={(date) => {
-                    const sourceDate = new Date(sourceMeal.date + 'T12:00:00');
-                    return date.toDateString() === sourceDate.toDateString();
+                    // Only disable the source date if targeting the same meal type
+                    if (targetMealType === mealType) {
+                      const sourceDate = new Date(sourceMeal.date + 'T12:00:00');
+                      return date.toDateString() === sourceDate.toDateString();
+                    }
+                    return false;
                   }}
                   locale={ptBR}
                   initialFocus
@@ -196,6 +276,30 @@ export function CopyMealDialog({
               </PopoverContent>
             </Popover>
           </div>
+
+          {/* Warning when copying will overwrite */}
+          {targetDate && !isSameTarget && (
+            <div className="flex items-start gap-2 p-3 rounded-lg bg-warning/10 border border-warning/20 text-sm">
+              <AlertTriangle className="w-4 h-4 text-warning mt-0.5 shrink-0" />
+              <p className="text-warning-foreground">
+                {isSameDayDifferentMeal ? (
+                  <>Substituirá os alimentos existentes no <strong>{mealLabels[targetMealType].label}</strong> de hoje.</>
+                ) : (
+                  <>Substituirá os alimentos existentes no <strong>{mealLabels[targetMealType].label}</strong> de {format(targetDate, "dd 'de' MMMM", { locale: ptBR })}.</>
+                )}
+              </p>
+            </div>
+          )}
+
+          {/* Error when same target */}
+          {isSameTarget && targetDate && (
+            <div className="flex items-start gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-sm">
+              <AlertTriangle className="w-4 h-4 text-destructive mt-0.5 shrink-0" />
+              <p className="text-destructive">
+                Selecione uma refeição ou data diferente da origem.
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="flex gap-2 justify-end">
@@ -204,7 +308,7 @@ export function CopyMealDialog({
           </Button>
           <Button 
             onClick={handleCopy} 
-            disabled={!targetDate || copying}
+            disabled={!canCopy || copying}
             className="gradient-primary"
           >
             {copying ? (
