@@ -89,6 +89,7 @@ export function MealsSection({ date, consumedMealsData }: MealsSectionProps) {
               onSave={(macros) => handleSave(mealType, macros)}
               onEnsureMeal={() => consumedMealsData.ensureMeal(mealType)}
               supperEnabled={config.supper_enabled ?? false}
+              date={date}
             />
           );
         })}
