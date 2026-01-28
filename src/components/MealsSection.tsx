@@ -90,6 +90,7 @@ export function MealsSection({ date, consumedMealsData }: MealsSectionProps) {
               onEnsureMeal={() => consumedMealsData.ensureMeal(mealType)}
               supperEnabled={config.supper_enabled ?? false}
               date={date}
+              onRefetchMeals={consumedMealsData.refetch}
             />
           );
         })}
