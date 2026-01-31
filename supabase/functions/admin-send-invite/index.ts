@@ -145,7 +145,7 @@ Deno.serve(async (req) => {
               <div style="background: white; border-radius: 0 0 16px 16px; padding: 32px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
                 ${name ? `<p style="color: #374151; font-size: 18px; margin: 0 0 16px 0;">Olá, <strong>${name}</strong>!</p>` : ''}
                 <p style="color: #374151; font-size: 16px; line-height: 1.6; margin: 0 0 24px 0;">
-                  Você foi convidado para fazer parte do <strong>NutriTrack</strong>, o app de acompanhamento nutricional que vai te ajudar a alcançar seus objetivos!
+                  Você foi convidado para fazer parte do <strong>NutriSuit</strong>, o app de acompanhamento nutricional que vai te ajudar a alcançar seus objetivos!
                 </p>
                 ${message ? `
                   <div style="background: #f3f4f6; border-left: 4px solid #6366f1; padding: 16px; margin: 0 0 24px 0; border-radius: 0 8px 8px 0;">
@@ -169,9 +169,9 @@ Deno.serve(async (req) => {
     `;
 
     const { error: emailError } = await resend.emails.send({
-      from: 'NutriTrack <onboarding@resend.dev>',
+      from: 'NutriSuit <onboarding@resend.dev>',
       to: [email],
-      subject: '🎉 Você foi convidado para o NutriTrack!',
+      subject: '🎉 Você foi convidado para o NutriSuit!',
       html: emailHtml,
     });
 
