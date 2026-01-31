@@ -150,7 +150,7 @@ export default function Auth() {
             <div className="w-12 h-12 rounded-xl gradient-primary flex items-center justify-center glow-primary">
               <Dumbbell className="w-6 h-6" />
             </div>
-            <h1 className="font-display text-4xl tracking-wide">NutriTrack</h1>
+            <h1 className="font-display text-4xl tracking-wide">NutriSuit</h1>
           </div>
           
           <h2 className="font-display text-5xl leading-tight mb-6">
@@ -167,7 +167,7 @@ export default function Auth() {
               <div className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center">
                 <Target className="w-5 h-5 text-primary" />
               </div>
-              <span className="text-white/80">Metas personalizadas para Cut ou Ganho</span>
+              <span className="text-white/80">Metas personalizadas para Perda, Manter ou Ganho de peso</span>
             </div>
             <div className="flex items-center gap-4">
               <div className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center">
@@ -187,7 +187,7 @@ export default function Auth() {
             <div className="w-10 h-10 rounded-xl gradient-primary flex items-center justify-center">
               <Dumbbell className="w-5 h-5 text-white" />
             </div>
-            <h1 className="font-display text-3xl tracking-wide">NutriTrack</h1>
+            <h1 className="font-display text-3xl tracking-wide">NutriSuit</h1>
           </div>
 
           <Card className="border-0 shadow-lg">
