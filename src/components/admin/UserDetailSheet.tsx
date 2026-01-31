@@ -8,7 +8,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Shield, User as UserIcon, Mail, Calendar, Activity, Utensils, Trash2 } from 'lucide-react';
+import { Shield, User as UserIcon, Mail, Calendar, Activity, Utensils, Trash2, Ban, CheckCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { AdminUser } from './UserTable';
@@ -19,6 +19,8 @@ interface UserDetailSheetProps {
   onOpenChange: (open: boolean) => void;
   onToggleRole: (user: AdminUser) => void;
   onDeleteUser: (user: AdminUser) => void;
+  onSuspendUser: (user: AdminUser) => void;
+  onUnsuspendUser: (user: AdminUser) => void;
   currentUserId?: string;
 }
 
@@ -28,6 +30,8 @@ export function UserDetailSheet({
   onOpenChange,
   onToggleRole,
   onDeleteUser,
+  onSuspendUser,
+  onUnsuspendUser,
   currentUserId
 }: UserDetailSheetProps) {
   if (!user) return null;
@@ -47,7 +51,14 @@ export function UserDetailSheet({
               )}
             </div>
             <div>
-              <div>{user.full_name || 'Sem nome'}</div>
+              <div className="flex items-center gap-2">
+                {user.full_name || 'Sem nome'}
+                {user.suspended_at && (
+                  <Badge variant="destructive" className="gap-1 text-xs">
+                    <Ban className="h-3 w-3" /> Suspenso
+                  </Badge>
+                )}
+              </div>
               <Badge variant={user.role === 'admin' ? 'default' : 'secondary'} className="mt-1">
                 {user.role === 'admin' ? 'Administrador' : 'Usuário'}
               </Badge>
@@ -123,6 +134,28 @@ export function UserDetailSheet({
               {user.role === 'admin' ? 'Remover privilégios de admin' : 'Promover a administrador'}
             </Button>
 
+            {user.suspended_at ? (
+              <Button
+                variant="outline"
+                className="w-full justify-start"
+                onClick={() => onUnsuspendUser(user)}
+                disabled={isSelf}
+              >
+                <CheckCircle className="h-4 w-4 mr-2" />
+                Reativar conta
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                className="w-full justify-start text-amber-600 hover:text-amber-700"
+                onClick={() => onSuspendUser(user)}
+                disabled={isSelf}
+              >
+                <Ban className="h-4 w-4 mr-2" />
+                Suspender conta
+              </Button>
+            )}
+
             <Button
               variant="destructive"
               className="w-full justify-start"
@@ -132,6 +165,15 @@ export function UserDetailSheet({
               <Trash2 className="h-4 w-4 mr-2" />
               Excluir conta do usuário
             </Button>
+
+            {user.suspended_at && (
+              <div className="p-3 bg-destructive/10 rounded-lg text-sm">
+                <p className="font-medium text-destructive">Conta suspensa</p>
+                <p className="text-muted-foreground text-xs mt-1">
+                  {user.suspended_reason || 'Sem motivo informado'}
+                </p>
+              </div>
+            )}
 
             {isSelf && (
               <p className="text-xs text-muted-foreground text-center">

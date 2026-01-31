@@ -60,10 +60,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
+    
+    if (!error && data.user) {
+      // Verificar se está suspenso
+      const { data: isSuspended } = await supabase.rpc('is_user_suspended', {
+        _user_id: data.user.id
+      });
+      
+      if (isSuspended) {
+        await supabase.auth.signOut();
+        return { 
+          error: new Error('Sua conta foi suspensa. Entre em contato com o suporte.') 
+        };
+      }
+    }
+    
     return { error };
   };
 

@@ -29,3 +29,9 @@ verify_jwt = false
 
 [functions.admin-update-user]
 verify_jwt = false
+
+[functions.admin-send-invite]
+verify_jwt = false
+
+[functions.admin-get-invites]
+verify_jwt = false

@@ -110,6 +110,53 @@ Deno.serve(async (req) => {
         );
       }
 
+      case 'suspend': {
+        const reason = (await req.clone().json()).reason || 'Conta suspensa pelo administrador';
+        console.log(`Suspending user ${userId} with reason: ${reason}`);
+
+        const { error: suspendError } = await supabase
+          .from('profiles')
+          .update({
+            suspended_at: new Date().toISOString(),
+            suspended_reason: reason
+          })
+          .eq('id', userId);
+
+        if (suspendError) {
+          throw new Error(`Failed to suspend user: ${suspendError.message}`);
+        }
+
+        console.log(`User ${userId} suspended successfully`);
+
+        return new Response(
+          JSON.stringify({ success: true, message: 'User suspended successfully' }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      case 'unsuspend': {
+        console.log(`Unsuspending user ${userId}`);
+
+        const { error: unsuspendError } = await supabase
+          .from('profiles')
+          .update({
+            suspended_at: null,
+            suspended_reason: null
+          })
+          .eq('id', userId);
+
+        if (unsuspendError) {
+          throw new Error(`Failed to unsuspend user: ${unsuspendError.message}`);
+        }
+
+        console.log(`User ${userId} unsuspended successfully`);
+
+        return new Response(
+          JSON.stringify({ success: true, message: 'User unsuspended successfully' }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
       case 'delete': {
         console.log(`Deleting user ${userId} and all associated data`);
 
