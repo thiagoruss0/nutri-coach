@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -176,6 +176,14 @@ export default function Auth() {
               <span className="text-white/80">Acompanhamento de calorias e macros em tempo real</span>
             </div>
           </div>
+
+          <Link 
+            to="/pricing" 
+            className="inline-flex items-center gap-2 mt-8 text-white/80 hover:text-white transition-colors group"
+          >
+            Ver planos
+            <span className="group-hover:translate-x-1 transition-transform">→</span>
+          </Link>
         </div>
       </div>
 
@@ -329,6 +337,13 @@ export default function Auth() {
               )}
             </CardContent>
           </Card>
+
+          <p className="text-center text-sm text-muted-foreground mt-6">
+            Quer conhecer nossos planos?{' '}
+            <Link to="/pricing" className="text-primary hover:underline">
+              Ver preços
+            </Link>
+          </p>
         </div>
       </div>
     </div>
