@@ -1,12 +1,33 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/hooks/useAuth';
 import { useSubscription } from '@/hooks/useSubscription';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Check, Crown, Sparkles, ArrowLeft, Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { Check, Crown, Sparkles, ArrowLeft } from 'lucide-react';
+
+// Stripe Buy Button configuration
+const STRIPE_CONFIG = {
+  publishableKey: 'pk_live_51SvdAKFiBdUb3KTqq505oCLHJHg5YgmXrsi9FZio1Tc7lu7dEsOvAnkqKMGnWYeLrfEHhI5AyasxcJyiD1EvVlkM001E1R5XnJ',
+  buyButtons: {
+    monthly: 'buy_btn_1Svk1zFiBdUb3KTqK5iKYCXf',
+    annual: 'buy_btn_1SvkLDFiBdUb3KTqmbKK4xB6',
+  },
+} as const;
+
+// TypeScript declaration for Stripe Buy Button Web Component
+declare global {
+  namespace JSX {
+    interface IntrinsicElements {
+      'stripe-buy-button': React.DetailedHTMLProps<
+        React.HTMLAttributes<HTMLElement> & {
+          'buy-button-id': string;
+          'publishable-key': string;
+        },
+        HTMLElement
+      >;
+    }
+  }
+}
 
 const PLANS = [
   {
@@ -45,32 +66,7 @@ const PLANS = [
 
 export default function Pricing() {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const { subscription, createCheckout } = useSubscription();
-  const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
-
-  const handleSelectPlan = async (planId: 'monthly' | 'annual') => {
-    if (!user) {
-      navigate('/auth');
-      return;
-    }
-
-    try {
-      setLoadingPlan(planId);
-      const url = await createCheckout(planId);
-      
-      if (url) {
-        window.open(url, '_blank');
-      } else {
-        throw new Error('Failed to create checkout session');
-      }
-    } catch (error) {
-      console.error('Checkout error:', error);
-      toast.error('Erro ao iniciar pagamento. Tente novamente.');
-    } finally {
-      setLoadingPlan(null);
-    }
-  };
+  const { subscription } = useSubscription();
 
   const isCurrentPlan = (planId: string) => {
     return subscription?.subscription_tier === planId;
@@ -163,25 +159,22 @@ export default function Pricing() {
                 </ul>
               </CardContent>
               
-              <CardFooter>
-                <Button
-                  className="w-full"
-                  size="lg"
-                  variant={plan.popular ? 'default' : 'outline'}
-                  disabled={loadingPlan !== null || isCurrentPlan(plan.id)}
-                  onClick={() => handleSelectPlan(plan.id as 'monthly' | 'annual')}
-                >
-                  {loadingPlan === plan.id ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Processando...
-                    </>
-                  ) : isCurrentPlan(plan.id) ? (
-                    'Plano Atual'
-                  ) : (
-                    'Assinar Agora'
-                  )}
-                </Button>
+              <CardFooter className="flex justify-center">
+                {isCurrentPlan(plan.id) ? (
+                  <Button
+                    className="w-full"
+                    size="lg"
+                    variant="outline"
+                    disabled
+                  >
+                    Plano Atual
+                  </Button>
+                ) : (
+                  <stripe-buy-button
+                    buy-button-id={STRIPE_CONFIG.buyButtons[plan.id as keyof typeof STRIPE_CONFIG.buyButtons]}
+                    publishable-key={STRIPE_CONFIG.publishableKey}
+                  />
+                )}
               </CardFooter>
             </Card>
           ))}
