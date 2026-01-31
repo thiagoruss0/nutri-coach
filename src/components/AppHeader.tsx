@@ -1,11 +1,13 @@
 import { useAuth } from '@/hooks/useAuth';
+import { useAdmin } from '@/hooks/useAdmin';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Dumbbell, LogOut, Settings, User, ChevronDown } from 'lucide-react';
+import { Dumbbell, LogOut, Settings, User, ChevronDown, Shield } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
 export function AppHeader() {
   const { user, signOut } = useAuth();
+  const { isAdmin } = useAdmin();
   const navigate = useNavigate();
 
   const handleSignOut = async () => {
@@ -39,6 +41,14 @@ export function AppHeader() {
             <Link to="/settings">
               <Button variant="ghost" size="sm">Configurações</Button>
             </Link>
+            {isAdmin && (
+              <Link to="/admin">
+                <Button variant="ghost" size="sm" className="text-primary">
+                  <Shield className="w-4 h-4 mr-1" />
+                  Admin
+                </Button>
+              </Link>
+            )}
           </nav>
 
           <DropdownMenu>
@@ -67,7 +77,17 @@ export function AppHeader() {
                   Configurações
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
+              {isAdmin && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <Link to="/admin" className="flex items-center gap-2 text-primary">
+                      <Shield className="w-4 h-4" />
+                      Painel Admin
+                    </Link>
+                  </DropdownMenuItem>
+                </>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleSignOut} className="text-destructive">
                 <LogOut className="w-4 h-4 mr-2" />

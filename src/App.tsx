@@ -17,6 +17,8 @@ import Evolution from "./pages/Evolution";
 import Phases from "./pages/Phases";
 import Bioimpedance from "./pages/Bioimpedance";
 import NotFound from "./pages/NotFound";
+import { AdminGuard } from "./components/admin";
+import { AdminLayout, AdminDashboard, AdminUsers, AdminFoods } from "./pages/admin";
 
 const queryClient = new QueryClient();
 
@@ -38,6 +40,12 @@ const App = () => (
               <Route path="/evolution" element={<Evolution />} />
               <Route path="/bioimpedance" element={<Bioimpedance />} />
               <Route path="/phases" element={<Phases />} />
+              {/* Admin routes */}
+              <Route path="/admin" element={<AdminGuard><AdminLayout /></AdminGuard>}>
+                <Route index element={<AdminDashboard />} />
+                <Route path="users" element={<AdminUsers />} />
+                <Route path="foods" element={<AdminFoods />} />
+              </Route>
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

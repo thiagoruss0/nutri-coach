@@ -1,0 +1,146 @@
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { Shield, User as UserIcon, Mail, Calendar, Activity, Utensils, Trash2 } from 'lucide-react';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
+import { AdminUser } from './UserTable';
+
+interface UserDetailSheetProps {
+  user: AdminUser | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onToggleRole: (user: AdminUser) => void;
+  onDeleteUser: (user: AdminUser) => void;
+  currentUserId?: string;
+}
+
+export function UserDetailSheet({ 
+  user, 
+  open, 
+  onOpenChange,
+  onToggleRole,
+  onDeleteUser,
+  currentUserId
+}: UserDetailSheetProps) {
+  if (!user) return null;
+
+  const isSelf = user.id === currentUserId;
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="sm:max-w-md">
+        <SheetHeader>
+          <SheetTitle className="flex items-center gap-2">
+            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+              {user.role === 'admin' ? (
+                <Shield className="h-5 w-5 text-primary" />
+              ) : (
+                <UserIcon className="h-5 w-5 text-primary" />
+              )}
+            </div>
+            <div>
+              <div>{user.full_name || 'Sem nome'}</div>
+              <Badge variant={user.role === 'admin' ? 'default' : 'secondary'} className="mt-1">
+                {user.role === 'admin' ? 'Administrador' : 'Usuário'}
+              </Badge>
+            </div>
+          </SheetTitle>
+          <SheetDescription>
+            Detalhes completos do usuário
+          </SheetDescription>
+        </SheetHeader>
+
+        <div className="mt-6 space-y-6">
+          <div className="space-y-4">
+            <h4 className="text-sm font-medium text-muted-foreground">Informações</h4>
+            
+            <div className="flex items-center gap-3">
+              <Mail className="h-4 w-4 text-muted-foreground" />
+              <div>
+                <p className="text-sm font-medium">Email</p>
+                <p className="text-sm text-muted-foreground">{user.email}</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <Calendar className="h-4 w-4 text-muted-foreground" />
+              <div>
+                <p className="text-sm font-medium">Data de cadastro</p>
+                <p className="text-sm text-muted-foreground">
+                  {format(new Date(user.created_at), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <Activity className="h-4 w-4 text-muted-foreground" />
+              <div>
+                <p className="text-sm font-medium">Último acesso</p>
+                <p className="text-sm text-muted-foreground">
+                  {user.last_sign_in_at 
+                    ? format(new Date(user.last_sign_in_at), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })
+                    : 'Nunca acessou'
+                  }
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="space-y-4">
+            <h4 className="text-sm font-medium text-muted-foreground">Estatísticas</h4>
+            
+            <div className="flex items-center gap-3">
+              <Utensils className="h-4 w-4 text-muted-foreground" />
+              <div>
+                <p className="text-sm font-medium">Refeições registradas</p>
+                <p className="text-sm text-muted-foreground">{user.meals_count} refeições</p>
+              </div>
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="space-y-3">
+            <h4 className="text-sm font-medium text-muted-foreground">Ações</h4>
+            
+            <Button
+              variant="outline"
+              className="w-full justify-start"
+              onClick={() => onToggleRole(user)}
+              disabled={isSelf}
+            >
+              <Shield className="h-4 w-4 mr-2" />
+              {user.role === 'admin' ? 'Remover privilégios de admin' : 'Promover a administrador'}
+            </Button>
+
+            <Button
+              variant="destructive"
+              className="w-full justify-start"
+              onClick={() => onDeleteUser(user)}
+              disabled={isSelf}
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              Excluir conta do usuário
+            </Button>
+
+            {isSelf && (
+              <p className="text-xs text-muted-foreground text-center">
+                Você não pode alterar ou excluir sua própria conta aqui
+              </p>
+            )}
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
