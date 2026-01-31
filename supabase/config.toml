@@ -20,3 +20,12 @@ verify_jwt = false
 
 [functions.delete-account]
 verify_jwt = false
+
+[functions.admin-get-metrics]
+verify_jwt = false
+
+[functions.admin-get-users]
+verify_jwt = false
+
+[functions.admin-update-user]
+verify_jwt = false
