@@ -28,6 +28,7 @@ import {
   AlertThresholdsSection,
   PersonalDataSection,
   AccountSection,
+  SubscriptionSection,
 } from './sections';
 
 export default function Settings() {
@@ -174,6 +175,8 @@ export default function Settings() {
           resettingOnboarding={state.resettingOnboarding}
           onRestartOnboarding={actions.handleRestartOnboarding}
         />
+
+        <SubscriptionSection />
 
         <AccountSection />
 

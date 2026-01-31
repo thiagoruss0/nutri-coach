@@ -27,6 +27,7 @@ export default function AdminUsers() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
   const [suspendDialogOpen, setSuspendDialogOpen] = useState(false);
+  const [lifetimeDialogOpen, setLifetimeDialogOpen] = useState(false);
   const [userToAction, setUserToAction] = useState<AdminUser | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -72,6 +73,11 @@ export default function AdminUsers() {
   const handleSuspendUser = (user: AdminUser) => {
     setUserToAction(user);
     setSuspendDialogOpen(true);
+  };
+
+  const handleToggleLifetimeAccess = (user: AdminUser) => {
+    setUserToAction(user);
+    setLifetimeDialogOpen(true);
   };
 
   const handleUnsuspendUser = async (user: AdminUser) => {
@@ -181,6 +187,45 @@ export default function AdminUsers() {
     }
   };
 
+  const confirmToggleLifetimeAccess = async () => {
+    if (!userToAction) return;
+
+    try {
+      setIsSubmitting(true);
+      const action = userToAction.has_lifetime_access ? 'revoke_lifetime_access' : 'grant_lifetime_access';
+
+      const { error } = await supabase.functions.invoke('admin-update-user', {
+        body: {
+          userId: userToAction.id,
+          action,
+        },
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: userToAction.has_lifetime_access ? 'Acesso revogado' : 'Acesso concedido',
+        description: userToAction.has_lifetime_access 
+          ? `O acesso vitalício de ${userToAction.email} foi revogado.`
+          : `${userToAction.email} agora tem acesso vitalício.`,
+      });
+
+      fetchUsers();
+      setSheetOpen(false);
+    } catch (error) {
+      console.error('Error toggling lifetime access:', error);
+      toast({
+        title: 'Erro ao alterar acesso',
+        description: 'Não foi possível alterar o acesso vitalício do usuário.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
+      setLifetimeDialogOpen(false);
+      setUserToAction(null);
+    }
+  };
+
   const confirmDeleteUser = async () => {
     if (!userToAction) return;
 
@@ -251,6 +296,7 @@ export default function AdminUsers() {
         onDeleteUser={handleDeleteUser}
         onSuspendUser={handleSuspendUser}
         onUnsuspendUser={handleUnsuspendUser}
+        onToggleLifetimeAccess={handleToggleLifetimeAccess}
         currentUserId={currentUser?.id}
       />
 
@@ -269,6 +315,29 @@ export default function AdminUsers() {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isSubmitting}>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={confirmToggleRole} disabled={isSubmitting}>
+              {isSubmitting ? 'Processando...' : 'Confirmar'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Lifetime access confirmation dialog */}
+      <AlertDialog open={lifetimeDialogOpen} onOpenChange={setLifetimeDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {userToAction?.has_lifetime_access ? 'Revogar acesso vitalício' : 'Conceder acesso vitalício'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {userToAction?.has_lifetime_access
+                ? `Tem certeza que deseja revogar o acesso vitalício de ${userToAction?.email}? O usuário precisará assinar um plano para continuar usando o app.`
+                : `Tem certeza que deseja conceder acesso vitalício a ${userToAction?.email}? O usuário terá acesso completo sem precisar pagar.`
+              }
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isSubmitting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmToggleLifetimeAccess} disabled={isSubmitting}>
               {isSubmitting ? 'Processando...' : 'Confirmar'}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -157,6 +157,46 @@ Deno.serve(async (req) => {
         );
       }
 
+      case 'grant_lifetime_access': {
+        console.log(`Granting lifetime access to user ${userId}`);
+
+        const { error: grantError } = await supabase
+          .from('profiles')
+          .update({ has_lifetime_access: true })
+          .eq('id', userId);
+
+        if (grantError) {
+          throw new Error(`Failed to grant lifetime access: ${grantError.message}`);
+        }
+
+        console.log(`Lifetime access granted to user ${userId}`);
+
+        return new Response(
+          JSON.stringify({ success: true, message: 'Lifetime access granted successfully' }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      case 'revoke_lifetime_access': {
+        console.log(`Revoking lifetime access from user ${userId}`);
+
+        const { error: revokeError } = await supabase
+          .from('profiles')
+          .update({ has_lifetime_access: false })
+          .eq('id', userId);
+
+        if (revokeError) {
+          throw new Error(`Failed to revoke lifetime access: ${revokeError.message}`);
+        }
+
+        console.log(`Lifetime access revoked from user ${userId}`);
+
+        return new Response(
+          JSON.stringify({ success: true, message: 'Lifetime access revoked successfully' }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
       case 'delete': {
         console.log(`Deleting user ${userId} and all associated data`);
 

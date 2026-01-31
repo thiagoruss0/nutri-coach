@@ -43,6 +43,9 @@ export interface AdminUser {
   meals_count: number;
   suspended_at: string | null;
   suspended_reason: string | null;
+  has_lifetime_access: boolean;
+  subscription_status: string | null;
+  subscription_tier: string | null;
 }
 
 interface UserTableProps {

@@ -62,10 +62,10 @@ Deno.serve(async (req) => {
       throw new Error(`Failed to list users: ${authError.message}`);
     }
 
-    // Get profiles with suspension status
+    // Get profiles with suspension and subscription status
     const { data: profiles } = await supabase
       .from('profiles')
-      .select('id, full_name, suspended_at, suspended_reason');
+      .select('id, full_name, suspended_at, suspended_reason, has_lifetime_access, subscription_status, subscription_tier');
 
     // Get user roles
     const { data: userRoles } = await supabase
@@ -97,6 +97,9 @@ Deno.serve(async (req) => {
         meals_count: mealsCountMap[authUser.id] || 0,
         suspended_at: profile?.suspended_at || null,
         suspended_reason: profile?.suspended_reason || null,
+        has_lifetime_access: profile?.has_lifetime_access || false,
+        subscription_status: profile?.subscription_status || null,
+        subscription_tier: profile?.subscription_tier || null,
       };
     });
 

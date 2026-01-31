@@ -16,6 +16,7 @@ import Settings from "./pages/Settings";
 import Evolution from "./pages/Evolution";
 import Phases from "./pages/Phases";
 import Bioimpedance from "./pages/Bioimpedance";
+import Pricing from "./pages/Pricing";
 import NotFound from "./pages/NotFound";
 import { AdminGuard } from "./components/admin";
 import { AdminLayout, AdminDashboard, AdminUsers, AdminFoods } from "./pages/admin";
@@ -41,6 +42,7 @@ const App = () => (
               <Route path="/evolution" element={<Evolution />} />
               <Route path="/bioimpedance" element={<Bioimpedance />} />
               <Route path="/phases" element={<Phases />} />
+              <Route path="/pricing" element={<Pricing />} />
               {/* Admin routes */}
               <Route path="/admin" element={<AdminGuard><AdminLayout /></AdminGuard>}>
                 <Route index element={<AdminDashboard />} />
