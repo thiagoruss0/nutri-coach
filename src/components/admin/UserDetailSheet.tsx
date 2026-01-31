@@ -8,7 +8,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Shield, User as UserIcon, Mail, Calendar, Activity, Utensils, Trash2, Ban, CheckCircle } from 'lucide-react';
+import { Shield, User as UserIcon, Mail, Calendar, Activity, Utensils, Trash2, Ban, CheckCircle, Crown, Infinity } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { AdminUser } from './UserTable';
@@ -21,6 +21,7 @@ interface UserDetailSheetProps {
   onDeleteUser: (user: AdminUser) => void;
   onSuspendUser: (user: AdminUser) => void;
   onUnsuspendUser: (user: AdminUser) => void;
+  onToggleLifetimeAccess?: (user: AdminUser) => void;
   currentUserId?: string;
 }
 
@@ -32,6 +33,7 @@ export function UserDetailSheet({
   onDeleteUser,
   onSuspendUser,
   onUnsuspendUser,
+  onToggleLifetimeAccess,
   currentUserId
 }: UserDetailSheetProps) {
   if (!user) return null;
@@ -56,6 +58,11 @@ export function UserDetailSheet({
                 {user.suspended_at && (
                   <Badge variant="destructive" className="gap-1 text-xs">
                     <Ban className="h-3 w-3" /> Suspenso
+                  </Badge>
+                )}
+                {user.has_lifetime_access && (
+                  <Badge className="gap-1 text-xs bg-gradient-to-r from-purple-500 to-pink-500 text-white">
+                    <Infinity className="h-3 w-3" /> Vitalício
                   </Badge>
                 )}
               </div>
@@ -103,6 +110,23 @@ export function UserDetailSheet({
                 </p>
               </div>
             </div>
+
+            <div className="flex items-center gap-3">
+              <Crown className="h-4 w-4 text-muted-foreground" />
+              <div>
+                <p className="text-sm font-medium">Assinatura</p>
+                <p className="text-sm text-muted-foreground">
+                  {user.has_lifetime_access 
+                    ? 'Acesso vitalício'
+                    : user.subscription_status === 'active'
+                      ? `${user.subscription_tier === 'annual' ? 'Anual' : 'Mensal'} - Ativo`
+                      : user.subscription_status === 'trial'
+                        ? 'Trial'
+                        : 'Sem assinatura'
+                  }
+                </p>
+              </div>
+            </div>
           </div>
 
           <Separator />
@@ -133,6 +157,18 @@ export function UserDetailSheet({
               <Shield className="h-4 w-4 mr-2" />
               {user.role === 'admin' ? 'Remover privilégios de admin' : 'Promover a administrador'}
             </Button>
+
+            {onToggleLifetimeAccess && (
+              <Button
+                variant="outline"
+                className={`w-full justify-start ${user.has_lifetime_access ? '' : 'text-purple-600 hover:text-purple-700'}`}
+                onClick={() => onToggleLifetimeAccess(user)}
+                disabled={isSelf}
+              >
+                <Infinity className="h-4 w-4 mr-2" />
+                {user.has_lifetime_access ? 'Revogar acesso vitalício' : 'Conceder acesso vitalício'}
+              </Button>
+            )}
 
             {user.suspended_at ? (
               <Button

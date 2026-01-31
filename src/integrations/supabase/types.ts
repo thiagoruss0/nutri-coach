@@ -444,27 +444,45 @@ export type Database = {
           avatar_url: string | null
           created_at: string
           full_name: string | null
+          has_lifetime_access: boolean | null
           id: string
+          stripe_customer_id: string | null
+          subscription_end: string | null
+          subscription_status: string | null
+          subscription_tier: string | null
           suspended_at: string | null
           suspended_reason: string | null
+          trial_ends_at: string | null
           updated_at: string
         }
         Insert: {
           avatar_url?: string | null
           created_at?: string
           full_name?: string | null
+          has_lifetime_access?: boolean | null
           id: string
+          stripe_customer_id?: string | null
+          subscription_end?: string | null
+          subscription_status?: string | null
+          subscription_tier?: string | null
           suspended_at?: string | null
           suspended_reason?: string | null
+          trial_ends_at?: string | null
           updated_at?: string
         }
         Update: {
           avatar_url?: string | null
           created_at?: string
           full_name?: string | null
+          has_lifetime_access?: boolean | null
           id?: string
+          stripe_customer_id?: string | null
+          subscription_end?: string | null
+          subscription_status?: string | null
+          subscription_tier?: string | null
           suspended_at?: string | null
           suspended_reason?: string | null
+          trial_ends_at?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -749,6 +767,15 @@ export type Database = {
       accept_invitation: {
         Args: { _token: string; _user_id: string }
         Returns: boolean
+      }
+      check_user_access: {
+        Args: { _user_id: string }
+        Returns: {
+          access_type: string
+          days_remaining: number
+          has_access: boolean
+          subscription_tier: string
+        }[]
       }
       has_role: {
         Args: {

@@ -7,3 +7,4 @@ export { SupperSection } from './SupperSection';
 export { AlertThresholdsSection } from './AlertThresholdsSection';
 export { PersonalDataSection } from './PersonalDataSection';
 export { AccountSection } from './AccountSection';
+export { SubscriptionSection } from './SubscriptionSection';
