@@ -26,7 +26,9 @@ import {
   Eye,
   Search,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Ban,
+  CheckCircle
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -39,6 +41,8 @@ export interface AdminUser {
   created_at: string;
   last_sign_in_at: string | null;
   meals_count: number;
+  suspended_at: string | null;
+  suspended_reason: string | null;
 }
 
 interface UserTableProps {
@@ -47,6 +51,8 @@ interface UserTableProps {
   onViewDetails: (user: AdminUser) => void;
   onToggleRole: (user: AdminUser) => void;
   onDeleteUser: (user: AdminUser) => void;
+  onSuspendUser: (user: AdminUser) => void;
+  onUnsuspendUser: (user: AdminUser) => void;
   currentUserId?: string;
 }
 
@@ -56,6 +62,8 @@ export function UserTable({
   onViewDetails, 
   onToggleRole, 
   onDeleteUser,
+  onSuspendUser,
+  onUnsuspendUser,
   currentUserId 
 }: UserTableProps) {
   const [search, setSearch] = useState('');
@@ -125,9 +133,16 @@ export function UserTable({
                 <TableRow key={user.id}>
                   <TableCell>
                     <div className="flex flex-col">
-                      <span className="font-medium">
-                        {user.full_name || 'Sem nome'}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">
+                          {user.full_name || 'Sem nome'}
+                        </span>
+                        {user.suspended_at && (
+                          <Badge variant="destructive" className="gap-1 text-xs">
+                            <Ban className="h-3 w-3" /> Suspenso
+                          </Badge>
+                        )}
+                      </div>
                       <span className="text-sm text-muted-foreground">
                         {user.email}
                       </span>
@@ -175,6 +190,26 @@ export function UserTable({
                           <Shield className="h-4 w-4 mr-2" />
                           {user.role === 'admin' ? 'Remover admin' : 'Tornar admin'}
                         </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        {user.suspended_at ? (
+                          <DropdownMenuItem 
+                            onClick={() => onUnsuspendUser(user)}
+                            disabled={user.id === currentUserId}
+                          >
+                            <CheckCircle className="h-4 w-4 mr-2" />
+                            Reativar conta
+                          </DropdownMenuItem>
+                        ) : (
+                          <DropdownMenuItem 
+                            onClick={() => onSuspendUser(user)}
+                            disabled={user.id === currentUserId}
+                            className="text-amber-600 focus:text-amber-600"
+                          >
+                            <Ban className="h-4 w-4 mr-2" />
+                            Suspender conta
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuSeparator />
                         <DropdownMenuSeparator />
                         <DropdownMenuItem 
                           onClick={() => onDeleteUser(user)}

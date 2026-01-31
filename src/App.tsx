@@ -19,6 +19,7 @@ import Bioimpedance from "./pages/Bioimpedance";
 import NotFound from "./pages/NotFound";
 import { AdminGuard } from "./components/admin";
 import { AdminLayout, AdminDashboard, AdminUsers, AdminFoods } from "./pages/admin";
+import AdminInvites from "./pages/admin/AdminInvites";
 
 const queryClient = new QueryClient();
 
@@ -44,6 +45,7 @@ const App = () => (
               <Route path="/admin" element={<AdminGuard><AdminLayout /></AdminGuard>}>
                 <Route index element={<AdminDashboard />} />
                 <Route path="users" element={<AdminUsers />} />
+                <Route path="invites" element={<AdminInvites />} />
                 <Route path="foods" element={<AdminFoods />} />
               </Route>
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

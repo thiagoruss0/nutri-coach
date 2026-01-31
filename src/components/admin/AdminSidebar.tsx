@@ -6,7 +6,8 @@ import {
   Apple, 
   Settings,
   ChevronLeft,
-  Shield
+  Shield,
+  Mail
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -20,6 +21,11 @@ const menuItems = [
     title: 'Usuários',
     href: '/admin/users',
     icon: Users,
+  },
+  {
+    title: 'Convites',
+    href: '/admin/invites',
+    icon: Mail,
   },
   {
     title: 'Alimentos',

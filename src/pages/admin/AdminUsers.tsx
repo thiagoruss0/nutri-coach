@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { UserTable, UserDetailSheet, AdminUser } from '@/components/admin';
+import { UserTable, AdminUser, SuspendUserDialog } from '@/components/admin';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { RefreshCw } from 'lucide-react';
+import { UserDetailSheet } from '@/components/admin/UserDetailSheet';
 
 export default function AdminUsers() {
   const { user: currentUser } = useAuth();
@@ -25,6 +26,7 @@ export default function AdminUsers() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
+  const [suspendDialogOpen, setSuspendDialogOpen] = useState(false);
   const [userToAction, setUserToAction] = useState<AdminUser | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -65,6 +67,80 @@ export default function AdminUsers() {
   const handleDeleteUser = (user: AdminUser) => {
     setUserToAction(user);
     setDeleteDialogOpen(true);
+  };
+
+  const handleSuspendUser = (user: AdminUser) => {
+    setUserToAction(user);
+    setSuspendDialogOpen(true);
+  };
+
+  const handleUnsuspendUser = async (user: AdminUser) => {
+    try {
+      setIsSubmitting(true);
+
+      const { error } = await supabase.functions.invoke('admin-update-user', {
+        body: {
+          userId: user.id,
+          action: 'unsuspend',
+        },
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: 'Conta reativada',
+        description: `A conta de ${user.email} foi reativada com sucesso.`,
+      });
+
+      fetchUsers();
+      setSheetOpen(false);
+    } catch (error) {
+      console.error('Error unsuspending user:', error);
+      toast({
+        title: 'Erro ao reativar conta',
+        description: 'Não foi possível reativar a conta do usuário.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const confirmSuspendUser = async (reason: string) => {
+    if (!userToAction) return;
+
+    try {
+      setIsSubmitting(true);
+
+      const { error } = await supabase.functions.invoke('admin-update-user', {
+        body: {
+          userId: userToAction.id,
+          action: 'suspend',
+          reason,
+        },
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: 'Conta suspensa',
+        description: `A conta de ${userToAction.email} foi suspensa.`,
+      });
+
+      fetchUsers();
+      setSheetOpen(false);
+    } catch (error) {
+      console.error('Error suspending user:', error);
+      toast({
+        title: 'Erro ao suspender conta',
+        description: 'Não foi possível suspender a conta do usuário.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
+      setSuspendDialogOpen(false);
+      setUserToAction(null);
+    }
   };
 
   const confirmToggleRole = async () => {
@@ -162,6 +238,8 @@ export default function AdminUsers() {
         onViewDetails={handleViewDetails}
         onToggleRole={handleToggleRole}
         onDeleteUser={handleDeleteUser}
+        onSuspendUser={handleSuspendUser}
+        onUnsuspendUser={handleUnsuspendUser}
         currentUserId={currentUser?.id}
       />
 
@@ -171,6 +249,8 @@ export default function AdminUsers() {
         onOpenChange={setSheetOpen}
         onToggleRole={handleToggleRole}
         onDeleteUser={handleDeleteUser}
+        onSuspendUser={handleSuspendUser}
+        onUnsuspendUser={handleUnsuspendUser}
         currentUserId={currentUser?.id}
       />
 
@@ -218,6 +298,15 @@ export default function AdminUsers() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Suspend user dialog */}
+      <SuspendUserDialog
+        user={userToAction}
+        open={suspendDialogOpen}
+        onOpenChange={setSuspendDialogOpen}
+        onConfirm={confirmSuspendUser}
+        isLoading={isSubmitting}
+      />
     </div>
   );
 }

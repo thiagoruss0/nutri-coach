@@ -202,6 +202,48 @@ export type Database = {
         }
         Relationships: []
       }
+      invitations: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string | null
+          email: string
+          expires_at: string | null
+          id: string
+          invited_by: string | null
+          invited_name: string | null
+          personal_message: string | null
+          status: string
+          token: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string | null
+          email: string
+          expires_at?: string | null
+          id?: string
+          invited_by?: string | null
+          invited_name?: string | null
+          personal_message?: string | null
+          status?: string
+          token: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string | null
+          email?: string
+          expires_at?: string | null
+          id?: string
+          invited_by?: string | null
+          invited_name?: string | null
+          personal_message?: string | null
+          status?: string
+          token?: string
+        }
+        Relationships: []
+      }
       meal_food_items: {
         Row: {
           calories: number
@@ -403,6 +445,8 @@ export type Database = {
           created_at: string
           full_name: string | null
           id: string
+          suspended_at: string | null
+          suspended_reason: string | null
           updated_at: string
         }
         Insert: {
@@ -410,6 +454,8 @@ export type Database = {
           created_at?: string
           full_name?: string | null
           id: string
+          suspended_at?: string | null
+          suspended_reason?: string | null
           updated_at?: string
         }
         Update: {
@@ -417,6 +463,8 @@ export type Database = {
           created_at?: string
           full_name?: string | null
           id?: string
+          suspended_at?: string | null
+          suspended_reason?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -698,12 +746,25 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_invitation: {
+        Args: { _token: string; _user_id: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean
+      }
+      is_user_suspended: { Args: { _user_id: string }; Returns: boolean }
+      validate_invitation: {
+        Args: { _token: string }
+        Returns: {
+          email: string
+          invited_name: string
+          is_valid: boolean
+        }[]
       }
     }
     Enums: {

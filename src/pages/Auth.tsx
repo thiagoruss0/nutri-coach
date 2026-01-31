@@ -1,25 +1,34 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Dumbbell, Flame, Target } from 'lucide-react';
+import { Dumbbell, Flame, Target, Mail, CheckCircle } from 'lucide-react';
 import { z } from 'zod';
 import { getZodErrorMessage } from '@/lib/errorUtils';
 import { ForgotPasswordForm } from '@/components/account';
+import { Badge } from '@/components/ui/badge';
 
 const emailSchema = z.string().email('Email inválido');
 const passwordSchema = z.string().min(6, 'Senha deve ter pelo menos 6 caracteres');
 
 export default function Auth() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user, signIn, signUp } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [activeTab, setActiveTab] = useState('login');
+
+  // Invite state
+  const inviteToken = searchParams.get('invite');
+  const [inviteData, setInviteData] = useState<{ email: string; name: string | null; isValid: boolean } | null>(null);
+  const [inviteLoading, setInviteLoading] = useState(!!inviteToken);
 
   // Login form
   const [loginEmail, setLoginEmail] = useState('');
@@ -35,6 +44,43 @@ export default function Auth() {
       navigate('/');
     }
   }, [user, navigate]);
+
+  // Validate invite token
+  useEffect(() => {
+    async function validateInvite() {
+      if (!inviteToken) return;
+      
+      try {
+        setInviteLoading(true);
+        const { data, error } = await supabase.rpc('validate_invitation', { _token: inviteToken });
+        
+        if (error) {
+          console.error('Error validating invite:', error);
+          setInviteData(null);
+          return;
+        }
+
+        if (data && data.length > 0 && data[0].is_valid) {
+          setInviteData({
+            email: data[0].email,
+            name: data[0].invited_name,
+            isValid: true,
+          });
+          setSignupEmail(data[0].email);
+          setSignupName(data[0].invited_name || '');
+          setActiveTab('signup');
+        } else {
+          setInviteData({ email: '', name: null, isValid: false });
+        }
+      } catch (err) {
+        console.error('Invite validation error:', err);
+      } finally {
+        setInviteLoading(false);
+      }
+    }
+
+    validateInvite();
+  }, [inviteToken]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,6 +129,10 @@ export default function Auth() {
       } else {
         setError(error.message);
       }
+    } else if (inviteToken) {
+      // Mark invite as accepted after successful signup
+      // Note: This will be handled by a trigger or the user manually
+      // The accept_invitation function requires the new user_id which we don't have yet
     }
   };
 
@@ -142,14 +192,36 @@ export default function Auth() {
 
           <Card className="border-0 shadow-lg">
             <CardHeader className="text-center pb-2">
-              <CardTitle className="font-display text-3xl">Bem-vindo!</CardTitle>
-              <CardDescription>Entre ou crie sua conta para continuar</CardDescription>
+              <CardTitle className="font-display text-3xl">
+                {inviteData?.isValid ? 'Bem-vindo!' : 'Bem-vindo!'}
+              </CardTitle>
+              <CardDescription>
+                {inviteData?.isValid 
+                  ? 'Complete seu cadastro com o convite recebido'
+                  : 'Entre ou crie sua conta para continuar'
+                }
+              </CardDescription>
+              {inviteData?.isValid && (
+                <Badge variant="secondary" className="mt-2 gap-1">
+                  <Mail className="h-3 w-3" />
+                  Convite válido para {inviteData.email}
+                </Badge>
+              )}
+              {inviteData && !inviteData.isValid && inviteToken && (
+                <Badge variant="destructive" className="mt-2">
+                  Convite expirado ou inválido
+                </Badge>
+              )}
             </CardHeader>
             <CardContent>
-              {showForgotPassword ? (
+              {inviteLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="animate-pulse text-muted-foreground">Validando convite...</div>
+                </div>
+              ) : showForgotPassword ? (
                 <ForgotPasswordForm onBack={() => setShowForgotPassword(false)} />
               ) : (
-                <Tabs defaultValue="login" className="w-full">
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                   <TabsList className="grid w-full grid-cols-2 mb-6">
                     <TabsTrigger value="login">Entrar</TabsTrigger>
                     <TabsTrigger value="signup">Criar Conta</TabsTrigger>
@@ -221,7 +293,14 @@ export default function Auth() {
                           value={signupEmail}
                           onChange={(e) => setSignupEmail(e.target.value)}
                           required
+                          disabled={inviteData?.isValid}
                         />
+                        {inviteData?.isValid && (
+                          <p className="text-xs text-muted-foreground flex items-center gap-1">
+                            <CheckCircle className="h-3 w-3 text-green-500" />
+                            Email pré-preenchido pelo convite
+                          </p>
+                        )}
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="signup-password">Senha</Label>
