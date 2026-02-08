@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useSubscription } from '@/hooks/useSubscription';
+import { useAdmin } from '@/hooks/useAdmin';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -15,9 +16,10 @@ export function PaywallGuard({ children }: PaywallGuardProps) {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const { subscription, isLoading: subLoading } = useSubscription();
+  const { isAdmin, isLoading: adminLoading } = useAdmin();
 
   // Loading state
-  if (authLoading || subLoading) {
+  if (authLoading || subLoading || adminLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center space-y-4">
@@ -73,8 +75,8 @@ export function PaywallGuard({ children }: PaywallGuardProps) {
     );
   }
 
-  // Has access - show content
-  if (subscription?.has_access) {
+  // Has access or is admin - show content
+  if (subscription?.has_access || isAdmin) {
     return <>{children}</>;
   }
 
