@@ -81,73 +81,94 @@ serve(async (req) => {
     }
 
     // Verificar assinatura no Stripe
-    const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-    
-    if (customers.data.length > 0) {
-      const customerId = customers.data[0].id;
-      logStep("Found Stripe customer", { customerId });
+    let stripeError: unknown = null;
+    try {
+      const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
+      const customers = await stripe.customers.list({ email: user.email, limit: 1 });
+      
+      if (customers.data.length > 0) {
+        const customerId = customers.data[0].id;
+        logStep("Found Stripe customer", { customerId });
 
-      // Atualizar stripe_customer_id se necessário
-      if (profile.stripe_customer_id !== customerId) {
-        await supabaseClient
-          .from("profiles")
-          .update({ stripe_customer_id: customerId })
-          .eq("id", user.id);
-      }
-
-      const subscriptions = await stripe.subscriptions.list({
-        customer: customerId,
-        status: "active",
-        limit: 1,
-      });
-
-      if (subscriptions.data.length > 0) {
-        const subscription = subscriptions.data[0];
-        const subscriptionEnd = new Date(subscription.items.data[0].current_period_end * 1000);
-        const daysRemaining = Math.ceil((subscriptionEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-        
-        // Determinar tier pelo intervalo
-        const priceInterval = subscription.items.data[0].price.recurring?.interval;
-        const tier = priceInterval === "year" ? "annual" : "monthly";
-
-        logStep("Active subscription found", { 
-          subscriptionId: subscription.id, 
-          tier,
-          endDate: subscriptionEnd.toISOString() 
-        });
-
-        // Atualizar perfil com dados da assinatura
-        await supabaseClient
-          .from("profiles")
-          .update({
-            subscription_status: "active",
-            subscription_tier: tier,
-            subscription_end: subscriptionEnd.toISOString(),
-          })
-          .eq("id", user.id);
-
-        return new Response(JSON.stringify({
-          has_access: true,
-          access_type: "subscription",
-          days_remaining: daysRemaining,
-          subscription_tier: tier,
-          subscription_end: subscriptionEnd.toISOString(),
-        }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: 200,
-        });
-      } else {
-        logStep("No active subscription found");
-        
-        // Atualizar status se tinha assinatura mas não tem mais
-        if (profile.subscription_status === "active") {
+        // Atualizar stripe_customer_id se necessário
+        if (profile.stripe_customer_id !== customerId) {
           await supabaseClient
             .from("profiles")
-            .update({ subscription_status: "canceled" })
+            .update({ stripe_customer_id: customerId })
             .eq("id", user.id);
         }
+
+        const subscriptions = await stripe.subscriptions.list({
+          customer: customerId,
+          status: "active",
+          limit: 1,
+        });
+
+        if (subscriptions.data.length > 0) {
+          const subscription = subscriptions.data[0];
+          const subscriptionEnd = new Date(subscription.items.data[0].current_period_end * 1000);
+          const daysRemaining = Math.ceil((subscriptionEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+          
+          // Determinar tier pelo intervalo
+          const priceInterval = subscription.items.data[0].price.recurring?.interval;
+          const tier = priceInterval === "year" ? "annual" : "monthly";
+
+          logStep("Active subscription found", { 
+            subscriptionId: subscription.id, 
+            tier,
+            endDate: subscriptionEnd.toISOString() 
+          });
+
+          // Atualizar perfil com dados da assinatura
+          await supabaseClient
+            .from("profiles")
+            .update({
+              subscription_status: "active",
+              subscription_tier: tier,
+              subscription_end: subscriptionEnd.toISOString(),
+            })
+            .eq("id", user.id);
+
+          return new Response(JSON.stringify({
+            has_access: true,
+            access_type: "subscription",
+            days_remaining: daysRemaining,
+            subscription_tier: tier,
+            subscription_end: subscriptionEnd.toISOString(),
+          }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+            status: 200,
+          });
+        } else {
+          logStep("No active subscription found");
+          
+          // Atualizar status se tinha assinatura mas não tem mais
+          if (profile.subscription_status === "active") {
+            await supabaseClient
+              .from("profiles")
+              .update({ subscription_status: "canceled" })
+              .eq("id", user.id);
+          }
+        }
       }
+    } catch (error) {
+      stripeError = error;
+      logStep("Stripe check failed", { error: error instanceof Error ? error.message : String(error) });
+    }
+
+    // Stripe indisponível: usar a última assinatura gravada no perfil
+    const savedEnd = profile.subscription_end ? new Date(profile.subscription_end) : null;
+    if (stripeError && profile.subscription_status === "active" && savedEnd && savedEnd > new Date()) {
+      return new Response(JSON.stringify({
+        has_access: true,
+        access_type: "subscription",
+        days_remaining: Math.ceil((savedEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24)),
+        subscription_tier: profile.subscription_tier,
+        subscription_end: savedEnd.toISOString(),
+      }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      });
     }
 
     // Verificar trial
@@ -168,6 +189,9 @@ serve(async (req) => {
         status: 200,
       });
     }
+
+    // Sem resposta do Stripe não dá para afirmar que o acesso expirou
+    if (stripeError) throw stripeError;
 
     // Trial expirado
     logStep("Trial expired or no subscription");
