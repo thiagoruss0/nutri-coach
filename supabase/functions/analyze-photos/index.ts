@@ -83,6 +83,14 @@ serve(async (req) => {
     const userId = claimsData.claims.sub;
     console.log(`[Auth] User authenticated: ${userId}`);
 
+    const { data: access, error: accessError } = await supabase.rpc('check_user_access', { _user_id: userId });
+    if (accessError || !access?.[0]?.has_access) {
+      return new Response(
+        JSON.stringify({ error: 'Acesso não liberado para esta conta' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     const { beforeImage, afterImage, photoType, beforeData, afterData } = await req.json();
 
     if (!beforeImage || !afterImage) {

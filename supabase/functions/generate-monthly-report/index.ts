@@ -60,6 +60,14 @@ serve(async (req) => {
       });
     }
 
+    const { data: access, error: accessError } = await supabase.rpc('check_user_access', { _user_id: user.id });
+    if (accessError || !access?.[0]?.has_access) {
+      return new Response(JSON.stringify({ error: 'Acesso não liberado para esta conta' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const { month } = await req.json() as MonthlyReportRequest;
     
     // Calculate date range for the month

@@ -104,7 +104,7 @@ serve(async (req) => {
 
       if (subscriptions.data.length > 0) {
         const subscription = subscriptions.data[0];
-        const subscriptionEnd = new Date(subscription.current_period_end * 1000);
+        const subscriptionEnd = new Date(subscription.items.data[0].current_period_end * 1000);
         const daysRemaining = Math.ceil((subscriptionEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
         
         // Determinar tier pelo intervalo

@@ -82,7 +82,17 @@ Deno.serve(async (req) => {
           );
         }
 
-        // Update or insert role
+        // Each user has a single role: drop the others before writing the new one
+        const { error: deleteError } = await supabase
+          .from('user_roles')
+          .delete()
+          .eq('user_id', userId)
+          .neq('role', role);
+
+        if (deleteError) {
+          throw new Error(`Failed to remove previous role: ${deleteError.message}`);
+        }
+
         const { error: upsertError } = await supabase
           .from('user_roles')
           .upsert(
@@ -91,15 +101,7 @@ Deno.serve(async (req) => {
           );
 
         if (upsertError) {
-          // If upsert fails, try update
-          const { error: updateError } = await supabase
-            .from('user_roles')
-            .update({ role })
-            .eq('user_id', userId);
-
-          if (updateError) {
-            throw new Error(`Failed to update role: ${updateError.message}`);
-          }
+          throw new Error(`Failed to update role: ${upsertError.message}`);
         }
 
         console.log(`Role updated to ${role} for user ${userId}`);
