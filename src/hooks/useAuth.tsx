@@ -123,7 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     // Update profiles table
-    const updates: Record<string, string> = {};
+    const updates: { full_name?: string; avatar_url?: string } = {};
     if (data.fullName) updates.full_name = data.fullName;
     if (data.avatarUrl) updates.avatar_url = data.avatarUrl;
 

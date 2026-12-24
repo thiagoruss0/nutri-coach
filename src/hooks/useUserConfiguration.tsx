@@ -182,7 +182,7 @@ export function useUserConfiguration() {
   const [lastSaveStatus, setLastSaveStatus] = useState<'idle' | 'success' | 'error'>('idle');
   
   // Debounce timer ref
-  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Pending updates accumulator
   const pendingUpdatesRef = useRef<Partial<UserConfiguration>>({});
 
