@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { ReactNode, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useSubscription } from '@/hooks/useSubscription';
@@ -15,19 +15,28 @@ interface PaywallGuardProps {
 export function PaywallGuard({ children }: PaywallGuardProps) {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
-  const { subscription, isLoading: subLoading } = useSubscription();
-  const { isAdmin, isLoading: adminLoading } = useAdmin();
+  const { subscription, error: subError, checkSubscription } = useSubscription();
+  const { isAdmin, isLoading: adminLoading, error: adminError, refetch: refetchAdmin } = useAdmin();
+  const hasAccess = subscription?.has_access || isAdmin;
 
-  // Loading state
-  if (authLoading || subLoading || adminLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-center space-y-4">
-          <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto" />
-          <p className="text-muted-foreground">Carregando...</p>
-        </div>
+  // A failed admin check would lock an admin out, so keep retrying (the subscription hook polls on its own)
+  useEffect(() => {
+    if (!adminError || hasAccess) return;
+    const timer = setTimeout(refetchAdmin, 5000);
+    return () => clearTimeout(timer);
+  }, [adminError, hasAccess, refetchAdmin]);
+
+  const loadingScreen = (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="text-center space-y-4">
+        <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto" />
+        <p className="text-muted-foreground">Carregando...</p>
       </div>
-    );
+    </div>
+  );
+
+  if (authLoading) {
+    return loadingScreen;
   }
 
   // Not logged in - redirect to auth
@@ -76,8 +85,40 @@ export function PaywallGuard({ children }: PaywallGuardProps) {
   }
 
   // Has access or is admin - show content
-  if (subscription?.has_access || isAdmin) {
+  if (hasAccess) {
     return <>{children}</>;
+  }
+
+  // Only wait when nothing has granted access yet; background re-checks keep the current screen
+  if (adminLoading || (!subscription && !subError)) {
+    return loadingScreen;
+  }
+
+  // Could not verify access - offer a retry instead of the paywall
+  if (adminError || !subscription) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+        <Card className="max-w-md w-full">
+          <CardHeader className="text-center">
+            <CardTitle>Não foi possível verificar seu acesso</CardTitle>
+            <CardDescription>
+              Confira sua conexão e tente novamente.
+            </CardDescription>
+          </CardHeader>
+          <CardFooter>
+            <Button
+              className="w-full"
+              onClick={() => {
+                checkSubscription();
+                refetchAdmin();
+              }}
+            >
+              Tentar novamente
+            </Button>
+          </CardFooter>
+        </Card>
+      </div>
+    );
   }
 
   // Trial expired or no subscription - show paywall
@@ -97,7 +138,7 @@ export function PaywallGuard({ children }: PaywallGuardProps) {
             Escolha um plano e desbloqueie todas as funcionalidades.
           </CardDescription>
         </CardHeader>
-        
+
         <CardContent className="space-y-4">
           <div className="bg-muted/50 rounded-lg p-4 space-y-2">
             <h4 className="font-medium flex items-center gap-2">
@@ -113,18 +154,18 @@ export function PaywallGuard({ children }: PaywallGuardProps) {
             </ul>
           </div>
         </CardContent>
-        
+
         <CardFooter className="flex flex-col gap-3">
-          <Button 
-            className="w-full" 
+          <Button
+            className="w-full"
             size="lg"
             onClick={() => navigate('/pricing')}
           >
             <Crown className="w-4 h-4 mr-2" />
             Ver Planos a partir de R$ 19,90/mês
           </Button>
-          <Button 
-            variant="ghost" 
+          <Button
+            variant="ghost"
             className="w-full"
             onClick={() => navigate('/auth')}
           >

@@ -84,6 +84,7 @@ export function SubscriptionSection() {
   };
 
   const getPlanName = () => {
+    if (!subscription) return 'Não foi possível verificar';
     if (subscription?.access_type === 'lifetime') return 'Acesso Vitalício';
     if (subscription?.subscription_tier === 'annual') return 'Plano Anual';
     if (subscription?.subscription_tier === 'monthly') return 'Plano Mensal';

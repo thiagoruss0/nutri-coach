@@ -50,15 +50,8 @@ export function useSubscription(): UseSubscriptionReturn {
       setSubscription(data as SubscriptionStatus);
     } catch (err) {
       console.error('Error checking subscription:', err);
+      // Mantém o último status válido; sem nenhum, o PaywallGuard pede para tentar de novo
       setError(err instanceof Error ? err : new Error('Failed to check subscription'));
-      
-      // Fallback: assumir que tem acesso se houver erro (evita bloquear usuário)
-      setSubscription({
-        has_access: true,
-        access_type: 'trial',
-        days_remaining: 7,
-        subscription_tier: null,
-      });
     } finally {
       setIsLoading(false);
     }
@@ -110,6 +103,11 @@ export function useSubscription(): UseSubscriptionReturn {
       throw err;
     }
   }, [session?.access_token]);
+
+  // O status guardado vale só para o usuário atual
+  useEffect(() => {
+    setSubscription(null);
+  }, [user?.id]);
 
   // Check subscription on mount and when user changes
   useEffect(() => {
